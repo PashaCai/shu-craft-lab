@@ -1,0 +1,57 @@
+.pile-page {
+  height: 100svh; min-height: 560px; position: relative; overflow: hidden; background: var(--paper);
+}
+.pile-stage { position: absolute; inset: 0; }
+.pile-stage canvas:focus-visible { outline-offset: -4px; }
+.pile-copy {
+  position: absolute; left: var(--gutter); top: 50%; transform: translateY(-54%);
+  max-width: min(360px, 30vw); pointer-events: none;
+}
+.pile-copy h1 {
+  writing-mode: vertical-rl; white-space: pre; margin: 0; font-size: clamp(60px, min(8vw, 11.4svh), 136px);
+  line-height: 1.08; letter-spacing: .035em; font-weight: 900;
+}
+.pile-copy p { margin: 20px 0; color: var(--ink-2); }
+.pile-copy a {
+  display: inline-flex; align-items: center; height: 52px; padding: 0 26px; border-radius: 26px;
+  color: var(--paper); background: var(--zhu); pointer-events: auto;
+}
+.pile-copy a:hover { background: var(--zhu-deep); }
+.pile-hint, .pile-label {
+  position: absolute; margin: 0; font-size: 13px; color: var(--mute); pointer-events: none;
+}
+.pile-hint { left: var(--gutter); bottom: 29px; }
+.pile-label { right: var(--gutter); bottom: 30px; }
+.pile-tools {
+  position: absolute; bottom: max(78px, calc(env(safe-area-inset-bottom) + 58px));
+  left: 50%; transform: translateX(-50%); display: flex; align-items: center; padding: 4px;
+  border-radius: 24px; background: var(--glass); color: var(--paper);
+  backdrop-filter: blur(18px) saturate(1.2); white-space: nowrap;
+}
+.pile-tools button {
+  border: 0; border-radius: 20px; padding: 5px 12px; background: transparent; font-size: 13px; line-height: 1.7;
+}
+.pile-tools button:focus-visible { outline-offset: -2px; }
+.pile-tools button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.pile-dark, .pile-dark .pile-page { background: var(--ink); color: var(--paper); }
+.pile-dark .pile-copy p, .pile-dark .pile-hint, .pile-dark .pile-label, .pile-dark .brand small { color: var(--paper-2); }
+.pile-dark .header-actions button { background: var(--ink-2); color: var(--paper); }
+.pile-dark .pile-tools, .pile-dark .site-nav { outline: 1px solid var(--ink-2); }
+@media (max-width: 1250px) and (min-width: 701px) {
+  .pile-hint { bottom: 78px; max-width: 23vw; font-size: 12px; }
+}
+@media (max-width: 700px) {
+  .pile-page {
+    display: flex; flex-flow: column; height: auto; min-height: 100svh;
+    padding: 68px 0 max(84px, calc(env(safe-area-inset-bottom) + 64px));
+  }
+  .pile-copy { position: static; transform: none; max-width: none; margin: 0 6vw; }
+  .pile-copy h1 { font-size: clamp(34px, 4.55svh, 48px); }
+  .pile-copy p { font-size: 14px; margin: 9px 0; max-width: 360px; }
+  .pile-copy a { height: 42px; font-size: 14px; padding: 0 19px; }
+  .pile-stage { order: 1; position: relative; inset: auto; height: clamp(215px, 31svh, 320px); }
+  .pile-hint { order: 2; position: static; font-size: 12px; margin: 0 6vw 10px; text-align: center; }
+  .pile-label { right: 6vw; bottom: 170px; font-size: 12px; }
+  .pile-tools { order: 3; position: static; transform: none; margin: 0 auto; }
+  .pile-tools button { padding: 6px 10px; }
+}
