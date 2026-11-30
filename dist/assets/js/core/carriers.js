@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { CARRIERS, RECIPES } from '../data/content.js';
 import { bodyRoughness, noise3, sampleBody } from './bodyTextures.js';
 import { meshData, rasterize } from './surfaceMap.js';
+import { applyFinishedMaps } from './finishedMaterial.js';
 import { modelFiles } from './modelInventory.js';
 
 const profiles = {
@@ -66,9 +67,11 @@ export function disposeTree(root) {
 
 // Evaluate the same body sampler as the working surface. For the lathe we know
 // its inverse UV mapping exactly, including the inside of an open vessel.
-function rawMaterial(type, geometry) {
+export function rawMaterial(type, geometry) {
   const p = geometry.attributes.position;
-  const mat = new THREE.MeshPhysicalMaterial({ roughness: bodyRoughness[type], clearcoat: type === 'porcelain' ? .35 : 0 });
+  const mat = new THREE.MeshPhysicalMaterial({
+    roughness: bodyRoughness[type], metalness: type === 'metal' ? 1 : 0, clearcoat: type === 'porcelain' ? .35 : 0
+  });
   const rgb = [0, 0, 0];
   const width = geometry.type === 'LatheGeometry' ? 384 : 256, height = 256;
   const rgba = new Uint8Array(width * height * 4);
@@ -304,11 +307,91 @@ function patternMaterial(id) {
   return lacquer('#ffffff', { map, metalness: 1, metalnessMap: canvasMap(mask) });
 }
 
-export async function createHistoricalCarrier(id) {
+function fragmentPaint(geometry) {
+  // Project onto the shard's broad face. The painted lines then continue across
+  // the UV islands of the shipped smart-unwrapped mesh.
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox, position = geometry.attributes.position;
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) {
+    uv[i * 2] = (position.getX(i) - box.min.x) / (box.max.x - box.min.x);
+    uv[i * 2 + 1] = (position.getY(i) - box.min.y) / (box.max.y - box.min.y);
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const sheet = document.createElement('canvas');
+  sheet.width = sheet.height = 512;
+  const ctx = sheet.getContext('2d');
+  ctx.fillStyle = '#994A38';
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.strokeStyle = '#30221C';
+  for (const [offset, width] of [[-18, 4], [0, 11], [172, 6]]) {
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(-15, 410 + offset);
+    ctx.bezierCurveTo(132, 381 + offset, 269, 146 + offset, 527, 134 + offset);
+    ctx.stroke();
+  }
+  const pixels = ctx.getImageData(0, 0, 512, 512);
+  const dust = [131, 95, 72];
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+    const i = (y * 512 + x) * 4;
+    const wear = noise3(x * .016, y * .016, 13) * .13 + noise3(x * .9, y * .9, 7) * .19;
+    for (let j = 0; j < 3; j++) pixels.data[i + j] += (dust[j] - pixels.data[i + j]) * wear;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const map = new THREE.CanvasTexture(sheet);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return lacquer('#ffffff', { map, roughness: .59, clearcoat: .17, clearcoatRoughness: .38 });
+}
+
+function agedBow(geometry) {
+  geometry.computeBoundingBox();
+  const halfLength = (geometry.boundingBox.max.x - geometry.boundingBox.min.x) / 2;
+  const pos = geometry.attributes.position, normal = geometry.attributes.normal;
+  const color = new Float32Array(pos.count * 3);
+  const dark = new THREE.Color('#31231B'), wood = new THREE.Color('#8C6449'), tone = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const edge = .5 * Math.abs(normal.getY(i)) + .45 * Math.pow(Math.abs(x) / halfLength, 3);
+    const wear = noise3(x * .61, y * 1.9, z * 1.9) + edge * .35;
+    tone.lerpColors(dark, wood, THREE.MathUtils.smoothstep(wear, .64, .91)).toArray(color, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  return lacquer('#ffffff', { vertexColors: true, roughness: .44, clearcoat: .42, clearcoatRoughness: .24 });
+}
+
+function dressHistoricalGlb(root) {
+  const originals = new Set();
+  root.traverse(node => {
+    if (!node.isMesh) return;
+    const materialFor = name => {
+      switch (name) {
+        case 'outer': return lacquer('#16120F');
+        case 'inner': return lacquer('#A9322B');
+        case 'lacquer': return agedBow(node.geometry);
+        case 'paint': return fragmentPaint(node.geometry);
+        default: return lacquer('#493021', { roughness: .9, clearcoat: 0 });
+      }
+    };
+    const dress = mat => {
+      originals.add(mat);
+      const replacement = materialFor(mat.name);
+      replacement.name = mat.name;
+      return replacement;
+    };
+    node.material = Array.isArray(node.material) ? node.material.map(dress) : dress(node.material);
+  });
+  for (const mat of originals) mat.dispose();
+}
+
+export async function createHistoricalCarrier(id, { signal } = {}) {
   let root = new THREE.Group(), object;
   if (['earCup', 'earcup', 'bow', 'fragment'].includes(id)) {
     const model = await loadModel(id);
-    if (model) root = model;
+    if (model) {
+      root = model;
+      dressHistoricalGlb(root);
+    }
     else root.add(mesh(lathe(profiles.bowl), lacquer('#39271F')));
   } else if (id === 'hemuduBowl') {
     const points = profiles.bowl.map(([r, y], i) => [i > 10 ? r * .95 : r, y < .6 ? y * .5 : y]);
@@ -329,28 +412,19 @@ export async function createHistoricalCarrier(id) {
     const carrier = await createCarrier('gourd', { bare: false });
     root = carrier.root;
     object = carrier.paint;
-    object.material.dispose();
-    if (id === 'gourd') object.material = lacquer('#A9322B');
+    if (id === 'gourd') {
+      object.material.dispose();
+      object.material = lacquer('#A9322B');
+    }
     else {
-      const { makeFinishedTexture } = await import('./surface.js');
-      const result = await makeFinishedTexture({ carrier, recipe: RECIPES[0], seed: 181, size: [512, 256] });
-      const map = (bytes, srgb = false) => {
-        const texture = new THREE.DataTexture(bytes, result.width, result.height);
-        texture.magFilter = THREE.LinearFilter;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.generateMipmaps = true;
-        texture.wrapS = THREE.RepeatWrapping;
-        if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
-        texture.needsUpdate = true;
-        return texture;
-      };
-      const orm = map(result.orm), extra = map(result.extra);
-      object.material = lacquer('#ffffff', {
-        map: map(result.color, true), clearcoat: 1, roughness: 1, metalness: 1, clearcoatRoughness: 1,
-        clearcoatMap: orm, roughnessMap: orm, metalnessMap: orm, clearcoatRoughnessMap: extra,
-        iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520,
-        iridescenceMap: extra, bumpMap: map(result.heightMap), bumpScale: .045
-      });
+      try {
+        const { makeFinishedTexture } = await import('./surface.js');
+        const result = await makeFinishedTexture({ carrier, recipe: RECIPES[0], seed: 181, size: [512, 256], signal });
+        applyFinishedMaps(object.material, result, { wrap: true, bumpScale: .045 });
+      } catch (error) {
+        carrier.dispose();
+        throw error;
+      }
     }
   } else throw new Error('Unknown historical model: ' + id);
   root.name = id;

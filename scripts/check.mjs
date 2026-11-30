@@ -6,7 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { checkSurface } from './check-surface.mjs';
 import { modelFiles } from '../dist/assets/js/core/modelInventory.js';
-import { SITE, CARRIERS, RECIPES, STEPS, LACQUER_COLORS, PHOTOS } from '../dist/assets/js/data/content.js';
+import { SITE, HISTORY, MATERIAL, TECHNIQUES, CHENGDU, VISIT, CARRIERS, RECIPES, STEPS, LACQUER_COLORS, PHOTOS } from '../dist/assets/js/data/content.js';
+import { bodyRoughness, sampleBody } from '../dist/assets/js/core/bodyTextures.js';
 
 // Parse browser ES modules without evaluating browser globals or requiring a build.
 if (!vm.SourceTextModule) {
@@ -107,11 +108,30 @@ for (const name of ['renderer','carriers','bodyTextures','surface','xipi','finis
 for (const src of ['main.js','views/studio.js','ui/printSheet.js','ui/crossSection.js','ui/curing.js','ui/dock.js']) {
   assert.ok(modules.has('assets/js/' + src), 'Missing module ' + src);
 }
-for (const [items, expected] of [[SITE.nav,7],[CARRIERS,8],[RECIPES,6],[STEPS,11]]) {
+for (const [items, expected] of [[SITE.nav,7],[CARRIERS,8],[RECIPES,6],[STEPS,11],
+  [HISTORY,10],[MATERIAL.bodies,8],[TECHNIQUES,7],[PHOTOS,30]]) {
   assert.equal(new Set(items.map(item => item.id)).size, expected);
 }
+// Link the actual browser graph. A misspelled named export is valid syntax,
+// but otherwise prevents the whole view from mounting at runtime.
+const routeImports = SITE.nav.map(({ id }) => {
+  const file = './views/' + id + '.js';
+  assert.ok(read('assets/js/main.js').includes("import('" + file + "')"), 'Unregistered route ' + id);
+  return 'import { mount' + id[0].toUpperCase() + id.slice(1) + " } from '" + file + "'";
+});
+const routeEntry = new vm.SourceTextModule(routeImports.join('\n'), { identifier: 'assets/js/route-check.js' });
+await routeEntry.link((request, parent) => modules.get(resource(parent.identifier, request, { module: true })));
+
 const colorIds = new Set(LACQUER_COLORS.map(color => color.id));
-for (const filename of modelFiles) resource('index.html', 'assets/models/' + filename);
+const namedMaterials = { bow: ['lacquer'], earcup: ['inner','outer'], fragment: ['core','paint'], yuanbao: ['lacquer'] };
+for (const filename of modelFiles) {
+  const file = resource('index.html', 'assets/models/' + filename);
+  const glb = fs.readFileSync(path.join(root, file));
+  assert.equal(glb.toString('ascii', 0, 4), 'glTF');
+  assert.equal(glb.readUInt32LE(8), glb.length, file);
+  const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)));
+  assert.deepEqual(json.materials.map(m => m.name).sort(), namedMaterials[path.parse(filename).name], file);
+}
 for (const recipe of RECIPES) {
   assert.equal(recipe.layers.length, 3);
   assert.ok([recipe.base, ...recipe.layers].every(id => colorIds.has(id)));
@@ -124,5 +144,27 @@ for (const photo of PHOTOS) {
   resource('index.html', 'assets/photos/' + photo.id + '.jpg');
   resource('index.html', 'assets/photos/thumb/' + photo.id + '.jpg');
 }
+const photoIds = new Set(PHOTOS.map(photo => photo.id));
+for (const technique of TECHNIQUES) {
+  for (const id of technique.photos) assert.ok(photoIds.has(id), 'Unknown gallery photo ' + id);
+}
+assert.equal(CHENGDU.items.length, 5);
+assert.equal(VISIT.compare.length, 3);
+for (const body of MATERIAL.bodies) {
+  assert.ok(bodyRoughness[body.id] > 0, 'Missing body ' + body.id);
+  assert.ok(sampleBody(body.id, .2, .3, .4, []).every(v => Number.isInteger(v) && v >= 0 && v <= 255));
+}
+const faces = read('assets/css/fonts.css').match(/@font-face\s*\{[^}]+\}/g) || [];
+for (const weight of [600, 900]) {
+  const matching = faces.filter(face => new RegExp('font-weight:\\s*' + weight + '\\s*[;}]').test(face));
+  assert.ok(matching.length, 'Missing local Noto Serif SC weight ' + weight);
+  for (const face of matching) {
+    assert.match(face, /font-display:\s*swap/);
+    const font = face.match(/url\(['"]?([^)'"]+\.woff2)['"]?\)/)[1];
+    const binary = fs.readFileSync(path.join(root, resource('assets/css/fonts.css', font)));
+    assert.equal(binary.toString('ascii', 0, 4), 'wOF2', font);
+    assert.equal(binary.readUInt32BE(8), binary.length, font);
+  }
+}
 checkSurface();
-console.log(`Passed: ${modules.size} browser modules parsed, ${visited.size} module dependencies checked, ${references} case-sensitive local references, 8 carriers, 6 recipes, 11 steps, reveal rings, finish gloss and seam brushing.`);
+console.log(`Passed: ${modules.size} browser modules parsed, 7 routes linked, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 photo pairs, local fonts, 8 carriers, 6 recipes, 11 steps and surface regression checks.`);

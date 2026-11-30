@@ -574,6 +574,13 @@ export class LacquerSurface {
 let worker,
   nextRequest = 0;
 const requests = new Map();
+export function releaseIdleFinishWorker() {
+  if (!requests.size && worker) {
+    worker.terminate();
+    worker = null;
+  }
+}
+
 function finishWorker() {
   if (!worker) {
     worker = new Worker(new URL('./finishWorker.js', import.meta.url), {
@@ -607,8 +614,10 @@ export async function makeFinishedTexture({
   recipe,
   seed = 42,
   revealDepth = 'auto',
-  size = 160
+  size = 160,
+  signal
 }) {
+  signal?.throwIfAborted();
   const options = {
     recipe,
     seed,
@@ -625,16 +634,24 @@ export async function makeFinishedTexture({
     options.geometry = meshData(model.paint.geometry);
     model.dispose();
   }
+  signal?.throwIfAborted();
   const client = finishWorker(),
     id = ++nextRequest;
-  return new Promise((resolve, reject) => {
-    requests.set(id, {
-      resolve,
-      reject
+  const cancel = () => {
+    const request = requests.get(id);
+    if (!request) return;
+    requests.delete(id);
+    request.reject(signal.reason);
+    releaseIdleFinishWorker();
+  };
+  try {
+    return await new Promise((resolve, reject) => {
+      requests.set(id, { resolve, reject });
+      signal?.addEventListener('abort', cancel, { once: true });
+      client.postMessage({ id, options });
     });
-    client.postMessage({
-      id,
-      options
-    });
-  });
+  } finally {
+    requests.delete(id);
+    signal?.removeEventListener('abort', cancel);
+  }
 }

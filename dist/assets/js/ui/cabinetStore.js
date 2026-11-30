@@ -33,9 +33,19 @@ function encode(source, width, scale, type) {
   return target.toDataURL(type, .85);
 }
 
-export function saveToCabinet(work, surface) {
+export function readCabinet() {
   const records = JSON.parse(localStorage.getItem(key) || '[]');
-  if (!Array.isArray(records)) throw new Error('invalid cabinet');
+  if (!Array.isArray(records)) throw new Error('无法读取展柜');
+  return records;
+}
+
+export function removeFromCabinet(id) {
+  localStorage.setItem(key, JSON.stringify(readCabinet().filter(record => record.id !== id)));
+}
+
+export function saveToCabinet(work, surface) {
+  const records = readCabinet();
+
   const color = mapCanvas(surface.colorTex);
   const orm = mapCanvas(surface.ormTex);
   const extra = mapCanvas(surface.extraTex);

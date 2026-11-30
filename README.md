@@ -1,75 +1,71 @@
-# 蜀作 · 非遗互动工坊
+# 蜀作 · 髹
 
-使用 April Zhu 的 Colorfigures 绘图引擎与原创四川非遗模型，展示蜀锦、蜀绣、道明竹编、绵竹木版年画、自贡彩灯及成都漆艺。
+一个把线上体验接到线下漆艺工作室的静态教学网站。从首页的漆器堆进入工坊，选胎、配色，按实物流程板走完犀皮漆的十一道工序。成器后可以保存作品图、打印 A4 工艺单，或把作品放进自己的展柜。
 
-## 部署到 GitHub Pages
-
-本项目是纯静态网站，不需要 API Key、后端、数据库或线上构建。已改为从分支直接发布 `index.html`，删除了原来的自定义 GitHub Actions 工作流。
-
-当前仓库：[PashaCai/shu-craft-lab](https://github.com/PashaCai/shu-craft-lab)。`main` 保存项目源码；`gh-pages` 仅保存网站文件，根目录直接包含 `index.html`、`assets/`、`figures/` 和 `.nojekyll`。
-
-1. 打开仓库 **Settings → Pages → Build and deployment**。
-2. **Source** 选择 **Deploy from a branch**。
-3. **Branch** 选择 **gh-pages**，目录选择 **/ (root)**，点击 **Save**。
-4. 等待 GitHub Pages 发布完成，从 Settings → Pages 打开站点。预期地址为 `https://pashacai.github.io/shu-craft-lab/`，以 GitHub 实际发布结果为准。
-
-网站路径均为相对路径。六个工坊以 `#jin`、`#xiu`、`#bamboo`、`#print`、`#lantern`、`#lacquer` 切换，支持刷新和分享直达链接。后续更新时，把 `dist/` 中的全部内容同步到 `gh-pages` 根目录即可，保留 `.nojekyll`。
-
-如果使用“纯静态网页包”在自己的新仓库部署：解压后直接上传 `index.html`、`assets/`、`figures/` 和 `.nojekyll`，不要再套 `dist` 或其他外层目录；发布分支选择实际上传文件的分支（如 `main`）和 `/ (root)`。
-
-GitHub 仍会运行平台内部的 Pages 发布任务。直接发布分支不需要自定义工作流，但不能保证绕过账号账单锁定等 GitHub 平台限制；若仍失败，应查看 Pages 发布错误。
-
-公开部署后，课堂访问网站不需要登录。学生手记与作品依然保存在各自浏览器中，不会上传 GitHub；从原有站点换到 GitHub Pages 后，浏览器记录不会自动迁移，可提前导出手记及 SVG。
-
-部署步骤参考 [GitHub 官方 Pages 文档](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
-
-## 常见部署问题
-
-- **打开网址是 404**：确认部署成功，网址包含仓库名和末尾 `/`；确认上传时没有多套一层目录。
-- **找不到 gh-pages 分支**：刷新设置页面，确认静态发布分支已推送到仓库。
-- **提示 Pages 未启用**：在 Settings → Pages 选择 Deploy from a branch、gh-pages 和 `/ (root)`，点击 Save。
-- **提示账号因账单问题锁定**：需要账号所有者处理 GitHub 账单异常，静态 HTML 不会自行解除该限制。
-- **模型无法操作**：使用部署后的 HTTP(S) 网址和较新的 Chrome、Edge、Firefox 或 Safari。不要直接双击本地 HTML 文件。
+漆史展台随阅读进度更换器物。「胎与漆」可以在同一只瓶上比较八种胎体。「髹饰」把剖面示意和工作室照片放在一起，展示磨显与雕刻的区别。「去工作室」可对照照片上的编号查看每道工序的实际用时。
 
 ## 本地运行
 
-安装 Node.js 20 或更高版本，在本目录运行 `npm run dev`，打开 `http://127.0.0.1:4173`。不需要 `npm install`。所有页面和素材都在 `dist/`，可整体部署到静态网站服务。使用 HTTP 访问可确保父页面与独立工坊之间的消息通信和浏览器存储正常工作。
+在仓库根目录打开 PowerShell，使用 Codex 应用自带的 Node。
 
-运行 `npm run preview:pages`，打开 `http://127.0.0.1:4173/shu-craft-lab/`，可模拟 GitHub Pages 的仓库子路径。两种预览都使用 4173 端口，切换前用 Ctrl+C 停止之前的服务。
+```powershell
+$nodeExe = 'C:\Program Files\WindowsApps\OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0\app\resources\cua_node\bin\node.exe'
+& $nodeExe scripts/serve.mjs --base-path /shu-craft-lab/
+```
 
-## 操作
+如果 Node 已在 PATH 中，同一条启动命令为 `node scripts/serve.mjs --base-path /shu-craft-lab/`。打开[本地工坊](http://127.0.0.1:4173/shu-craft-lab/)。服务监听 4173 端口，同一台机器上的预览可共用它。站点直接加载 ES 模块，使用支持 WebGL 2 的浏览器即可体验 3D 视图。字体、照片、模型、three.js 和 cannon-es 均随站提供。
 
-- 在首屏拖动成品，点「拆解成品」查看各层，或点「开始体验」进入当前工作台。
-- 六门手艺共 24 道工序、52 项操作。在「亲手制作」里沿路径送梭、运针、挑压、擦印、裱绸或髹漆，调节滑杆时可观察模型变化。路径也可点按逐点完成。画布内的四个工序按钮用于演示。
-- 在「对照工序」中选择两个制作阶段，两侧转动角度同步。漆器展柜可选择任意两件不同作品并排比较。
-- 拖动画布旋转，滚轮或缩放按钮缩放；支持方向键、自动旋转及正面复位。
-- 透视外层、显示部件标签、动画拆解与组装。
-- 五种配色、手绘线条强度、课堂演示模式。
-- 读懂它：文化背景、结构观察任务、交互问答、官方资料。
-- 学习记录只保存在当前浏览器；支持导出学习手记和已完成作品的 SVG。
+七个页面可分别直达 `#home`、`#history`、`#material`、`#technique`、`#studio`、`#cabinet`、`#visit`。展柜保存在当前浏览器、当前来源的 `localStorage` 中，键名为 `shuzuo.cabinet.v1`。更换设备或站点地址时，可以带走导出的 PNG 和打印的工艺单。
 
-## 漆器工坊与展示柜
+## 部署到 GitHub Pages
 
-进入 [成都漆艺](https://pashacai.github.io/shu-craft-lab/#lacquer)，可选碗、瓶、盒、盘，更换漆色和纹样，完成四道工序后将不同成品加入[漆器展示柜](https://pashacai.github.io/shu-craft-lab/#cabinet)。学习手记延用原来的存储位置。展柜把教学样品和学生自己的习作分开标记。
+1. 在 `gh-pages` 分支根目录同步 `dist/` **里面的全部内容**，包括隐藏文件 `.nojekyll`。发布根目录应直接包含 `index.html`、`assets/` 和 `.nojekyll`。
+2. 提交并推送该发布分支。在仓库的 **Settings → Pages** 中选择 **Deploy from a branch**，分支为 `gh-pages`，目录为 `/ (root)`。
+3. 发布完成后从仓库子路径 `/shu-craft-lab/` 打开首页，再刷新一个带 hash 的内页。后续发布沿用相同目录结构。
 
-在展柜选择实物采集，将单件器物放在对比明显的素色背景前，让器口朝上，尽量从正面拍，全器入镜；也可以直接选择照片。检查识别的轮廓、器形和颜色，命名并确认后再入柜。相机需要浏览器许可及 HTTPS 或 localhost；图片处理在当前设备完成，不需要 API 密钥。作品是依照正面轮廓生成的可旋转插画，不会测量真实尺寸、复原背面纹饰或判定文物真伪。学生展品保存在当前浏览器，换设备、清理网站数据或无痕浏览可能丢失。
+## 目录
 
-成都木胎漆器为髹饰工艺，与陶瓷入窑高温烧成不同。教学依据：[中国非物质文化遗产网 · 成都漆艺传承人谈工序](https://www.ihchina.cn/project_details/20698.html)。
+| 路径 | 内容 |
+| --- | --- |
+| `dist/index.html` | 静态入口、importmap、品牌与全站导航 |
+| `dist/assets/js/views/` | 七个视图的交互与生命周期 |
+| `dist/assets/js/core/` | 共享渲染器、物理、载体、漆面计算和贴图 Worker |
+| `dist/assets/js/ui/` | 工具条、荫房仪表、灯箱、展柜存储、图片导出与工艺单 |
+| `dist/assets/js/data/content.js` | 年代、史料说明、胎材、技法、配方、工序与照片目录 |
+| `dist/assets/css/`、`img/`、`fonts/` | 屏幕与打印样式、印章和光标、本地字体 |
+| `dist/assets/models/`、`photos/`、`vendor/` | GLB 模型、工作室原图与缩略图、浏览器依赖（均在 `dist/assets/` 下） |
+| `scripts/` | 本地服务器、交付检查、字体子集工具 |
+| `tools/blender/make_models.py` | 四件非回转器物的模型和预览生成脚本 |
+| `docs/` | 设计简报与阶段交付记录 |
 
-## 内容边界
+## 内容与实物
 
-所有工坊是课堂简化示意，具体说明见网站内各工坊的“认识这门手艺”。绵竹年画强调木版印线后手工设色；蜀锦与蜀绣分别呈现织造与在底缎上刺绣。自贡灯会与彩灯制作技艺的国家级和省级名录归属分别注明。所有学习内容附有中国非遗网或中国彩灯博物馆来源。
+`dist/assets/js/data/content.js` 由美术与内容负责人维护。漆史和技法资料取自中国非物质文化遗产网、人民日报、新华网及央视新闻的相关报道，逐项出处和原文链接见该文件的 `SOURCES` 及「去工作室」页。照片摄于线下漆艺工作室，犀皮漆的十一道工序取自现场流程板。
 
-## 署名
+## 重建字体
 
-Colorfigures by April Zhu: https://april-zhu.com/colorfigures 。基于原引擎适配了中文标签的字号和宽度，许可证见 `dist/assets/COLORFIGURES-LICENSE.txt`。六个工坊模型与本站界面为本项目编写。
+增改文字后，在仓库根目录运行以下命令。生成器读取内容、入口、路由以及各视图和界面组件的文字，加入 ASCII 与中文标点，生成 Noto Serif SC 的 600、900 两个字重，并更新 `dist/assets/css/fonts.css`。
+
+```powershell
+& $nodeExe scripts/build-fonts.mjs
+```
+
+脚本优先向 Google Fonts CSS2 请求子集。网络不可用时，可从本机的 Noto Serif SC 可变字体制作同样的两个字重。此 Windows 工作站会自动查找字体、Python 和 HarfBuzz；其它环境可用 `NOTO_SERIF_SC`、`FONT_PYTHON`、`HARFBUZZ_SUBSET_LIB` 分别指定字体文件、Python 3 可执行文件及支持固定可变字轴的 HarfBuzz 子集库。字体授权见 [OFL.txt](dist/assets/fonts/OFL.txt)。
+
+## 重建 Blender 模型
+
+装有 Blender 的工作机可从仓库根目录执行以下命令，将元宝、耳杯、漆弓和残片导出到模型目录，预览图写入 `qa/model-previews/`。
+
+```powershell
+blender --background --factory-startup --python tools/blender/make_models.py -- dist/assets/models qa/model-previews
+```
+
+如果 Blender 未加入 PATH，将 `blender` 替换为其可执行文件的完整路径。这条命令会重新生成四个 GLB；日常预览直接使用仓库中的成品即可。
 
 ## 验证
 
-`npm run check` 检查浏览器及 Node 脚本语法、本地资源的大小写与相对路径、六个课程内容及场景接入，并实际运行每个场景的四道制作工序，验证跳步、重复点击和制作中重置。该检查不依赖第三方包，在本地运行，不影响静态发布。
+```powershell
+& $nodeExe scripts/check.mjs
+```
 
-`node scripts/verify-figures.mjs` 是可选的几何验收：调用可用的 Sharp 或 Codex 自带运行时，为每个工坊生成 7 个角度的常规及透视拆解联系表，保存在 `qa/`。如没有 Sharp，可先运行 `npm install --no-save --package-lock=false sharp`；此依赖仅用于开发验收，线上网站与部署检查不需要它。浏览器另行检查制作、收藏、问答、课堂模式、手机布局与导出。
-
-可选运行 `npm run check:browser`（Playwright + Chromium/Edge），回归六个工坊、旧手记、SVG 导出、手机布局与展柜，使用模拟视频验证拍摄、相机释放、权限拒绝和相册导入。使用 Python 3 运行 `python scripts/package.py` 可生成纯静态网页包及源码包。
-
-源码交付包包含 `验收报告.md` 和 `SHA256SUMS.txt`。不包含原部署平台配置、Git 历史、凭据、学生记录、node_modules 或验收图片。
+检查覆盖七个路由的模块依赖与入口、资源路径大小写、GLB 材质槽、胎体、原图与缩略图、字体文件、配方与工序，还会运行跨 UV 缝笔触、色环层序和抛光数值回归。桌面和手机视口的交互验证记录见 [CODEX-NOTES.md](docs/CODEX-NOTES.md)。

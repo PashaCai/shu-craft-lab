@@ -6,6 +6,10 @@ const gauge = (text, angle) => `<div class="curing-gauge">
     <g transform="rotate(${angle} 45 44)"><path class="gauge-hand" d="M45 44V14"/><circle cx="45" cy="44" r="2"/></g>
   </svg><span>${text}</span></div>`;
 
+export function curingDials() {
+  return `<div class="curing-dials">${gauge(MATERIAL.curing.gauge.temp, 17)}${gauge(MATERIAL.curing.gauge.humidity, 46)}</div>`;
+}
+
 export function createCuring(host, step, onProgress, onDone) {
   const overlay = document.createElement('div');
   overlay.className = 'curing';
@@ -13,7 +17,7 @@ export function createCuring(host, step, onProgress, onDone) {
   overlay.innerHTML = `<div class="curing-mist" aria-hidden="true"></div>
     <div class="curing-note"><h2>${CURING.title}</h2><p>${CURING.text}</p></div>
     <aside class="curing-instruments">
-      <div class="curing-dials">${gauge(MATERIAL.curing.gauge.temp, 17)}${gauge(MATERIAL.curing.gauge.humidity, 46)}</div>
+      ${curingDials()}
       <p class="curing-day">${CURING.dayLabel(1)}</p>
       <button type="button" class="skip-cure">跳过</button>
     </aside>`;
