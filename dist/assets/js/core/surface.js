@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bodyRoughness, sampleBody } from './bodyTextures.js';
-import { clamp, smooth, noise, fbm, palette, composeTexel, writeTexel, texelResult, exposure, depthAtPlane, LAYER_THICKNESS } from './xipi.js';
+import { clamp, smooth, noise, fbm, palette, composeTexel, writeTexel, texelResult, exposure, depthAtPlane, LAYER_THICKNESS, thicknesses, coatBelowTop, relief } from './xipi.js';
 import { meshData, rasterize, SpatialHash, tangentFrame, stampCluster, randomSeed, scatter, spiralOrder } from './surfaceMap.js';
 const fields = ['sand1', 'seal', 'putty', 'grain', 'sand2', 'base', 'H', 'shell', 'hue', 'c0', 'c1', 'c2', 'wet', 'R', 'P', 'waterTime'];
 const stepField = {
@@ -118,6 +118,7 @@ export class LacquerSurface {
     this.order = spiralOrder(this.map, carrier.id);
     this.state = Object.fromEntries(fields.map(key => [key, new Float32Array(size)]));
     const s = this.state;
+    s.thick = thicknesses(recipe);
     s.bodyRough = bodyRoughness[carrier.bodyMat] ?? .82;
     s.porcelain = carrier.bodyMat === 'porcelain';
     s.body = new Uint8Array(size * 3);
@@ -136,7 +137,7 @@ export class LacquerSurface {
       s.body[j] = rgb[0];
       s.body[j + 1] = rgb[1];
       s.body[j + 2] = rgb[2];
-      s.H[i] = .22 * fbm(x * .8, y * .8, z * .8);
+      s.H[i] = relief(x, y, z);
       s.detail[i] = 255 * noise(x * 34 + 3, y * 34, z * 34);
       this.sums.H += s.H[i] * A[i];
       this.compose(i);
@@ -481,7 +482,7 @@ export class LacquerSurface {
     for (let k = 0; k < valid.length; k += stride) {
       const i = valid[k],
         n = (s.c0[i] > .5) + (s.c1[i] > .5) + (s.c2[i] > .5);
-      const threshold = n < 2 ? -.5 : s.H[i] + (n - 1) * LAYER_THICKNESS - this.sandingVariation(i);
+      const threshold = n < 2 ? -.5 : s.H[i] + coatBelowTop(s, i) - this.sandingVariation(i);
       const b = Math.min(255, Math.floor(clamp((threshold + .5) / 2.2) * 255));
       bins[b] += A[i];
       total += A[i];
@@ -489,7 +490,7 @@ export class LacquerSurface {
     let accumulated = 0;
     for (let b = 0; b < 256; b++) {
       accumulated += bins[b];
-      if (accumulated >= total * .31) return b / 255 * 2.2 - .5;
+      if (accumulated >= total * .5) return b / 255 * 2.2 - .5;
     }
     return .52;
   }
@@ -605,7 +606,7 @@ export async function makeFinishedTexture({
   carrier = 'tile',
   recipe,
   seed = 42,
-  revealDepth = .55,
+  revealDepth = 'auto',
   size = 160
 }) {
   const options = {

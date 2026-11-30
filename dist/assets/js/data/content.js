@@ -199,7 +199,7 @@ export const STEPS = [
   { n: 10, id: 'reveal', name: '打磨显纹', tool: 'sandpaper-wet', verb: '在起伏处反复打磨',
     text: '把起伏的表面磨平。凸起处的漆层被一层层磨开，颜色像年轮一样显露出来。',
     why: '这就是犀皮漆的"磨显"：磨得浅，纹少；磨得深，色环多；磨穿了，就会露出灰底。',
-    real: '数小时，边磨边看', goal: { type: 'reveal', min: 0.6, maxBurn: 0.05 } },
+    real: '数小时，边磨边看', goal: { type: 'reveal', min: 0.45, maxBurn: 0.05 } },
   { n: 11, id: 'polish', name: '抛光', tool: 'polish', verb: '画圈推擦漆面',
     text: '用细粉与油反复推擦，直到漆面像镜子一样映出光。', why: '传统叫"推光"：手掌蘸细灰推磨，漆面越推越亮。',
     real: '约一小时', goal: { type: 'polish', min: 0.8 } }

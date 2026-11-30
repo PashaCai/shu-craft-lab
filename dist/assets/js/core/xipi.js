@@ -38,10 +38,48 @@ const pigments = Object.fromEntries(LACQUER_COLORS.map(({
 export function palette(recipe) {
   return [recipe.base, ...recipe.layers].map(id => pigments[id]);
 }
+// Reference thickness that defines the depth scale of the cutting plane.
 export const LAYER_THICKNESS = .22;
 const TOTAL = 1 + 3 * LAYER_THICKNESS;
 export const cuttingPlane = depth => TOTAL * (1 - .95 * depth);
 export const depthAtPlane = z => clamp((1 - z / TOTAL) / .95);
+
+// Art direction: real xipi shows many fine contour bands, and gold leaf shows
+// as a hair-thin gold line. Coat thickness is therefore per layer: pigment
+// coats are thin relative to the relief, leaf is thinner still.
+const COAT = .12, LEAF = .045;
+export function thicknesses(recipe) {
+  return recipe.layers.map(id => pigments[id]?.metal ? LEAF : COAT);
+}
+const DEFAULT_THICK = [COAT, COAT, COAT];
+// Thickness of the painted coats below the outermost painted coat.
+export function coatBelowTop(s, i) {
+  const T = s.thick || DEFAULT_THICK;
+  let below = 0, last = 0;
+  for (let k = 0; k < 3; k++) {
+    if (s[coatFields[k]][i] > .5) { below += last; last = T[k]; }
+  }
+  return below;
+}
+function coatStack(s, i) {
+  const T = s.thick || DEFAULT_THICK;
+  let top = 0;
+  for (let k = 0; k < 3; k++) if (s[coatFields[k]][i] > .5) top += T[k];
+  return top;
+}
+
+// Natural relief left by the brushed-on raised lacquer: domain-warped noise at
+// a 3–5 mm feature size (P is in cm), so the sanded contours meander like the
+// workshop's beads and tiles instead of forming round blobs.
+export function relief(x, y, z) {
+  const f = 1.5;
+  const qx = fbm(x * f, y * f, z * f);
+  const qy = fbm(x * f + 5.2, y * f + 1.3, z * f + 2.8);
+  const qz = fbm(x * f + 9.1, y * f + 4.7, z * f + 7.3);
+  const g = 2.1;
+  const v = fbm(x * g + 2.4 * qx, y * g + 2.4 * qy, z * g + 2.4 * qz);
+  return .58 * clamp((v - .3) / .42);
+}
 
 // The index identifies a material column in a structure-of-arrays atlas.
 // All inputs are read-only. A caller can reuse the result object in a hot loop.
@@ -61,7 +99,7 @@ export function exposure(s, i) {
   const n = (s.c0[i] > .5) + (s.c1[i] > .5) + (s.c2[i] > .5);
   const level = cuttingPlane(s.R[i]) - s.H[i];
   if (level < -.12) return -1;
-  return n >= 2 && level < (n - 1) * LAYER_THICKNESS ? 1 : 0;
+  return n >= 2 && level < coatBelowTop(s, i) ? 1 : 0;
 }
 const puttyColor = [107, 98, 90];
 const rawTint = [.42, .30, .21];
@@ -69,7 +107,9 @@ const rawTint = [.42, .30, .21];
 // colour is driven separately by the physical thin-film thickness map.
 const pearlColor = Array.from({
   length: 256
-}, (_, i) => [233 + 5 * Math.cos(i / 255 * 2 * Math.PI), 230 + 6 * Math.cos(i / 255 * 2 * Math.PI - 2.1), 222 + 8 * Math.cos(i / 255 * 2 * Math.PI - 4.2)]);
+}, (_, i) => [204 + 11 * Math.cos(i / 255 * 2 * Math.PI), 209 + 10 * Math.cos(i / 255 * 2 * Math.PI - 2.1), 210 + 12 * Math.cos(i / 255 * 2 * Math.PI - 4.2)]);
+// Art direction: nacre reads as a cool pearl grey with drifting hue, not as
+// flat white dots; the thin-film iridescence adds the travelling colour.
 const coatFields = ['c0', 'c1', 'c2'];
 export function composeTexel(s, i, colors, out = texelResult(), wetScale = 1) {
   const sand = s.sand1[i],
@@ -123,8 +163,10 @@ export function composeTexel(s, i, colors, out = texelResult(), wetScale = 1) {
   rough = mix(rough, .28, metal);
   if (R > 0) {
     const plane = cuttingPlane(R);
-    const level = Math.min(n * LAYER_THICKNESS, plane - H);
-    if (level < n * LAYER_THICKNESS) {
+    const T = s.thick || DEFAULT_THICK;
+    const stack = coatStack(s, i);
+    const level = Math.min(stack, plane - H);
+    if (level < stack) {
       // Start below the paint stack, then cross each interface in physical order.
       // Missing coats have zero thickness and cannot appear during sanding.
       const substrate = smooth(-.126, -.114, level);
@@ -135,26 +177,30 @@ export function composeTexel(s, i, colors, out = texelResult(), wetScale = 1) {
         rgb[ch] = mix(ground, pearl[ch], irid);
       }
       let boundary = 0,
-        edgeDistance = Math.abs(level + .12);
+        edgeDistance = Math.abs(level + .12),
+        passDistance = 1;
       for (let k = 0; k < 3; k++) {
         if (s[coatFields[k]][i] <= .5) continue;
         const pigment = colors[k + 1];
         const weight = smooth(boundary - .006, boundary + .006, level);
         edgeDistance = Math.min(edgeDistance, Math.abs(level - boundary));
+        // Each pigment coat is laid in two thin passes; their faint interface
+        // reads as a hairline inside the colour band.
+        if (!pigment.metal) passDistance = Math.min(passDistance, Math.abs(level - boundary - T[k] / 2));
         for (let ch = 0; ch < 3; ch++) {
           rgb[ch] = mix(rgb[ch], pigment.rgb[ch] * (pigment.metal ? foil : 1), weight);
         }
         metal = mix(metal, pigment.metal, weight);
         irid *= 1 - weight;
-        boundary += LAYER_THICKNESS;
+        boundary += T[k];
       }
-      const edge = .82 + .18 * smooth(0, .006, edgeDistance);
+      const edge = (.82 + .18 * smooth(0, .006, edgeDistance)) * (.93 + .07 * smooth(0, .004, passDistance));
       for (let ch = 0; ch < 3; ch++) {
         rgb[ch] *= edge;
       }
     }
     // A flat abrasive removes peaks first, leaving the valleys intact.
-    height = Math.max(0, Math.min(height + n * LAYER_THICKNESS, plane) - n * LAYER_THICKNESS);
+    height = Math.max(0, Math.min(height + stack, plane) - stack);
     cc = .08;
     rough = .74;
     ccRough = .60;

@@ -13,7 +13,9 @@ export function getRenderer() {
   if (!context) throw new Error('此浏览器无法使用 WebGL 2。');
   const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true, preserveDrawingBuffer: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // Art direction: lacquer must keep deep, saturated pigment. ACES washed the
+  // coats toward pastel under the bright room reflection; Neutral keeps hue.
+  renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.shadowMap.enabled = true;
@@ -41,8 +43,10 @@ export class RenderView {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#F1ECE3');
     this.scene.environment = environment.texture;
+    // Reflections stay crisp but no longer flood the diffuse colour.
+    this.scene.environmentIntensity = .5;
     this.camera = new THREE.PerspectiveCamera(32, 1, .08, 1000);
-    this.key = new THREE.DirectionalLight(0xfff4e6, 2.2);
+    this.key = new THREE.DirectionalLight(0xfff4e6, 2.0);
     this.key.position.set(-26, 34, 23);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(2048, 2048);

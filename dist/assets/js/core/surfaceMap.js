@@ -247,16 +247,19 @@ export function stampCluster(hash, point, normal, radius, withShell, random, app
     for (let f = 0; f < count; f++) {
       const theta = angle + f * 2 * Math.PI / count,
         offset = f === 0 ? .04 * rb : rb * (.21 + .19 * random());
-      const sides = 5 + Math.floor(random() * 3),
-        rotation = random() * 6.283;
-      const scale = (.15 + .15 * random()) / (2 * Math.sin(Math.PI / sides));
+      // Crushed nacre: angular 3–5 sided shards of uneven size and aspect.
+      const sides = 3 + Math.floor(random() * 3),
+        rotation = random() * 6.283,
+        aspect = .42 + .5 * random();
+      const scale = (.07 + .22 * random() * random()) / (2 * Math.sin(Math.PI / sides));
       const cx = offset * Math.cos(theta),
         cy = offset * Math.sin(theta),
         poly = [];
       for (let k = 0; k < sides; k++) {
-        const a = rotation + (k + .22 * (random() - .5)) * 2 * Math.PI / sides;
-        const r = scale * (.74 + .26 * random());
-        poly.push([cx + r * Math.cos(a), cy + r * .68 * Math.sin(a)]);
+        const a = (k + .5 * (random() - .5)) * 2 * Math.PI / sides;
+        const r = scale * (.5 + .5 * random());
+        const lx = r * Math.cos(a), ly = r * aspect * Math.sin(a);
+        poly.push([cx + lx * Math.cos(rotation) - ly * Math.sin(rotation), cy + lx * Math.sin(rotation) + ly * Math.cos(rotation)]);
       }
       flakes.push({
         poly,

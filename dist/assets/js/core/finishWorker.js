@@ -1,4 +1,4 @@
-import { composeTexel, texelResult, palette, writeTexel, fbm, noise, cuttingPlane } from './xipi.js';
+import { composeTexel, texelResult, palette, writeTexel, noise, cuttingPlane, depthAtPlane, thicknesses, relief } from './xipi.js';
 import { rasterize, SpatialHash, scatter, stampCluster, vectorAt, randomSeed } from './surfaceMap.js';
 const tile = {
   positions: [-5, 0, -5, 5, 0, -5, 5, 0, 5, -5, 0, 5],
@@ -10,7 +10,7 @@ export function finishAtlas({
   geometry = tile,
   recipe,
   seed = 42,
-  revealDepth = .55,
+  revealDepth = 'auto',
   size = 160
 }) {
   const [width, height] = Array.isArray(size) ? size : [size, size];
@@ -41,9 +41,10 @@ export function finishAtlas({
     H: new Float32Array(length),
     shell: new Float32Array(length),
     hue: new Float32Array(length),
-    R: new Float32Array(length).fill(revealDepth),
+    R: new Float32Array(length).fill(typeof revealDepth === 'number' ? revealDepth : .55),
     P: one,
-    wet: zero
+    wet: zero,
+    thick: thicknesses(recipe)
   };
   const colors = palette(recipe),
     result = texelResult();
@@ -52,15 +53,26 @@ export function finishAtlas({
       x = P[j],
       y = P[j + 1],
       z = P[j + 2];
-    s.H[i] = .22 * fbm(x * .8, y * .8, z * .8);
+    s.H[i] = relief(x, y, z);
     s.detail[i] = 255 * noise(x * 34, y * 34, z * 34);
   }
   const count = 30 + Math.floor(random() * 31),
-    radius = Math.sqrt(map.totalArea / count) * .68;
-  // A finished sample uses lacquer points levelled to a common inlay height.
-  // At the standard .55 cut its chips sit just inside the .05 pearl band.
-  // Changing revealDepth still moves a single flat plane through this relief.
-  const inlayHeight = cuttingPlane(.55) + .025;
+    radius = Math.sqrt(map.totalArea / count) * .45;
+  // Art direction: finished pieces are sanded until roughly half the surface
+  // shows the pattern. Pick the flat cutting plane from the relief itself.
+  const stack = s.thick.reduce((a, b) => a + b, 0);
+  let plane = cuttingPlane(revealDepth);
+  if (revealDepth === 'auto' || revealDepth == null) {
+    const sample = [];
+    const step = Math.max(1, Math.floor(valid.length / 4000));
+    for (let k = 0; k < valid.length; k += step) sample.push(s.H[valid[k]]);
+    sample.sort((a, b) => a - b);
+    plane = sample[Math.floor(sample.length * .5)] + stack * .85;
+    s.R.fill(depthAtPlane(plane));
+  }
+  // Lacquer points are levelled to a common inlay height just above the cut,
+  // so their chips sit inside the pearl band.
+  const inlayHeight = plane + .025;
   for (const i of scatter(map, count, random)) {
     stampCluster(hash, vectorAt(P, i), vectorAt(N, i), radius, recipe.shell, random, (p, h, hue) => {
       s.H[p] = Math.min(inlayHeight, s.H[p] + h + (hue < 0 ? 0 : .15));

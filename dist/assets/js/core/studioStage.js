@@ -136,7 +136,8 @@ export class StudioStage {
     this.tool = null;
     this.orbitHeld = false;
     this.hoverId = null;
-    this.view.key.intensity = 2.2;
+    this.view.key.intensity = 2.0;
+    this.scene.environmentIntensity = .5;
     this.scene.background.copy(paper);
     this.spot?.target.removeFromParent();
     this.spot?.removeFromParent();
@@ -536,7 +537,10 @@ export class StudioStage {
       const t = this.reduced ? 1 : clamp((now - this.finishTime) / 900, 0, 1);
       this.scene.background.lerpColors(paper, ink, t);
       this.spot.intensity = 85 * t;
-      this.view.key.intensity = lerp(2.2, 1.3, t);
+      this.view.key.intensity = lerp(2.0, 1.3, t);
+      // On the dark ground the white room reflection reads as glass; let the
+      // spotlight carry the gloss instead.
+      this.scene.environmentIntensity = lerp(.5, .22, t);
     }
     this.glint.intensity *= Math.exp(-dt * 7);
     this.dust.update(dt);

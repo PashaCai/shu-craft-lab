@@ -4,7 +4,9 @@ import { rasterize, SpatialHash } from '../dist/assets/js/core/surfaceMap.js';
 
 export function checkSurface() {
   // Four points moving outwards across a single raised, shell-inlaid dot.
-  const heights = [.78, .68, .45, .18, .97];
+  // Pigment coats are .12 thick; each sample sits inside its band, away from
+  // the coat interfaces and the mid-coat hairline.
+  const heights = [.78, .73, .61, .49, .97];
   const full = heights.map(() => 1);
   const zero = heights.map(() => 0);
   const state = {
