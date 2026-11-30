@@ -4,11 +4,13 @@ import { createCarrier } from './carriers.js';
 import { makeFinishedTexture, releaseIdleFinishWorker } from './surface.js';
 import { applyFinishedMaps } from './finishedMaterial.js';
 
+// Art direction: like a bag of sweets, the pieces read as one family of
+// similar sizes — no single vase may dominate the pile.
 export const pileTypes = {
-  bead: { count: 8, length: 1.08 }, gourd: { count: 3, length: 2.95 },
-  yuanbao: { count: 3, length: 2.26 }, cup: { count: 2, length: 2.12 },
-  hairpin: { count: 2, length: 3.85 }, tile: { count: 2, length: 2.08 },
-  vase: { count: 2, length: 3.05 }
+  bead: { count: 9, length: 1.45 }, gourd: { count: 3, length: 2.3 },
+  yuanbao: { count: 3, length: 2.05 }, cup: { count: 2, length: 1.8 },
+  hairpin: { count: 2, length: 2.9 }, tile: { count: 2, length: 1.8 },
+  vase: { count: 2, length: 2.3 }
 };
 
 // Re-index the full profile at display resolution. The original normals and

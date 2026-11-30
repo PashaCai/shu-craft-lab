@@ -86,14 +86,14 @@ export function mountMaterial(host, signal) {
           `<button type="button" data-body="${body.id}" aria-pressed="${i === 0}">${body.name}</button>`).join('')}</div>
         <div class="body-display"><div class="body-canvas" role="img" aria-label="木胎花瓶"></div>
           <p class="body-caption" aria-live="polite">${bodies[0].text}</p>
-          <label class="lacquer-range">髹漆<input type="range" min="0" max="100" value="0"><output>0%</output></label>
+          <label class="lacquer-range">髹漆<input type="range" min="0" max="100" value="55"><output>55%</output></label>
         </div></div></section>`;
   host.append(page);
   const preview = page.querySelector('.body-canvas');
   const description = page.querySelector('.body-caption'), buttons = [...page.querySelectorAll('[data-body]')];
   const slider = page.querySelector('input[type=range]'), output = page.querySelector('output');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const level = { value: -.02 };
+  const level = { value: -.02 + 55 * .0104 };
   const maps = new Map();
   let type = bodies[0].id, frame = 0, last = 0, stage, carrier, visible = false, disposed = false;
   function draw(now) {

@@ -65,7 +65,7 @@ export function floatPieces(pieces, held, time, reducedMotion) {
     const a = pieces[i];
     if (a.removing || a === held || a.freeUntil > time) continue;
     const body = a.body, point = body.position;
-    const k = 1.65;
+    const k = 2.6;
     body.force.x += (pileCenter.x - point.x) * k - .7 * body.velocity.x;
     body.force.y += (pileCenter.y - point.y) * k - 1.35 * body.velocity.y;
     body.force.z += (pileCenter.z - point.z) * k * 2.7 - .8 * body.velocity.z;
@@ -78,10 +78,10 @@ export function floatPieces(pieces, held, time, reducedMotion) {
       if (b === a || b.removing) continue;
       const other = b.body.position;
       const dx = point.x - other.x, dy = point.y - other.y, dz = point.z - other.z;
-      const clearance = a.radius + b.radius + .34;
+      const clearance = a.radius + b.radius + .06;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 >= clearance * clearance || d2 < .0001) continue;
-      const d = Math.sqrt(d2), push = (clearance - d) * 15 / d;
+      const d = Math.sqrt(d2), push = (clearance - d) * 9 / d;
       body.force.x += dx * push;
       body.force.y += dy * push;
       body.force.z += dz * push;

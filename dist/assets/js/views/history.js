@@ -37,6 +37,13 @@ function placeArtifact(model) {
   model.root.position.add(new THREE.Vector3(-center.x, -box.min.y, -center.z).multiplyScalar(scale));
   group.position.y = 1.65;
   group.rotation.y = -.25;
+  // Art direction: a long, thin find (the bow) lying flat reads as a crack on
+  // the plinth. Mount it like a museum display: raised and tilted to the viewer.
+  if (size.x > 4 * size.y) {
+    group.position.y = 1.65 + 2.4;
+    group.rotation.z = .34;
+    group.rotation.x = .12;
+  }
   const materials = new Set();
   model.root.traverse(node => {
     if (node.isMesh) for (const material of [].concat(node.material)) materials.add(material);

@@ -51,7 +51,7 @@ export function mountHome(host, signal) {
   function frameCamera() {
     const w = stage.clientWidth, h = stage.clientHeight;
     const mobile = matchMedia('(max-width: 700px)').matches;
-    const distance = mobile ? Math.max(17.4, 18 * h / w) : Math.max(21.6, 25 * h / w);
+    const distance = mobile ? Math.max(17, 17.5 * h / w) : Math.max(19.5, 22.5 * h / w);
     camera.position.set(0, center.y + distance * .13, distance);
     camera.lookAt(center);
     camera.setViewOffset(w, h, mobile ? 0 : -w * .18, mobile ? 0 : h * .015, w, h);
@@ -74,6 +74,9 @@ export function mountHome(host, signal) {
     falling = value;
     atRest = false;
     world.gravity.set(0, value ? -13 : 0, 0);
+    // Floating pieces cast no floor shadow (it read as detached smudges);
+    // the paper and its contact shadows appear only once they fall.
+    if (view.floor) view.floor.visible = value;
     drop.setAttribute('aria-pressed', String(value));
   }
   function release(velocity = false) {
@@ -117,7 +120,7 @@ export function mountHome(host, signal) {
     body.position.copy(point);
     body.quaternion.setFromEuler(random(-1, 1), random(-Math.PI, Math.PI), random(-1.5, 1.5));
     if (!motion.matches) body.angularVelocity.set(random(-.7,.7), random(-.8,.8), random(-.5,.5));
-    const radius = id === 'hairpin' ? dimensions.y * .25 : dimensions.length() * .36;
+    const radius = id === 'hairpin' ? dimensions.y * .2 : dimensions.length() * .3;
     const piece = { id, body, root, recipe, radius, phase: random(0, 2 * Math.PI), freeUntil: 0 };
     root.userData.piece = piece;
     root.position.copy(body.position);
