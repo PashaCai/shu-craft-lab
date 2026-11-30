@@ -1,48 +1,128 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { checkSceneFlows } from './check-scenes.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+import { checkSurface } from './check-surface.mjs';
+import { modelFiles } from '../dist/assets/js/core/modelInventory.js';
+import { SITE, CARRIERS, RECIPES, STEPS, LACQUER_COLORS, PHOTOS } from '../dist/assets/js/data/content.js';
 
-const project=fileURLToPath(new URL('../',import.meta.url));
-const root=path.join(project,'dist');
-function walk(directory){return fs.readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(path.join(directory,entry.name)):[path.join(directory,entry.name)]);}
-const files=walk(root),names=new Set(files.map(file=>path.relative(root,file).split(path.sep).join('/')));
-let scripts=0,references=0;
-function localReference(file,reference){
-  if(!reference||/^(?:#|[a-z][a-z0-9+.-]*:|\/\/)/i.test(reference))return;
-  if(reference.startsWith('/'))throw Error('Root-relative URL breaks GitHub project Pages: '+reference);
-  const local=decodeURIComponent(reference.split(/[?#]/)[0]);
-  const resolved=path.resolve(path.dirname(file),local);
-  const exact=path.relative(root,resolved).split(path.sep).join('/');
-  if(!names.has(exact))throw Error(`Missing resource or incorrect filename case in ${path.relative(root,file)}: ${reference}`);
-  references++;
+// Parse browser ES modules without evaluating browser globals or requiring a build.
+if (!vm.SourceTextModule) {
+  const result = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning',
+    '--experimental-vm-modules', fileURLToPath(import.meta.url)], { stdio: 'inherit' });
+  if (result.error) throw result.error;
+  process.exit(result.status ?? 1);
 }
-for(const file of files){
-  const source=fs.readFileSync(file,'utf8');
-  if(file.endsWith('.js')){new vm.Script(source,{filename:file});scripts++;}
-  if(file.endsWith('.html')){
-    for(const [,attrs,body] of source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
-      if(body.trim()){new vm.Script(body,{filename:file});scripts++;}
-    }
-    for(const [,quote,ref] of source.matchAll(/\b(?:src|href)\s*=\s*(["'])(.*?)\1/gi))localReference(file,ref);
+
+const project = fileURLToPath(new URL('../', import.meta.url));
+const root = path.resolve(project, 'dist');
+function walk(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const file = path.join(directory, entry.name);
+    return entry.isDirectory() ? walk(file) : [file];
+  });
+}
+const relative = file => path.relative(root, file).split(path.sep).join('/');
+const files = new Set(walk(root).map(relative));
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const html = read('index.html');
+const imports = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+const modules = new Map();
+const visited = new Set();
+let references = 0;
+
+function resource(from, ref, { module = false, dir = false } = {}) {
+  if (!ref || ref.startsWith('#') || ref.startsWith('data:')) return;
+  assert.ok(!/^(?:[a-z]+:|\/)/i.test(ref), `Non-local resource in ${from}: ${ref}`);
+  const refPath = decodeURIComponent(ref.split(/[?#]/)[0]);
+  if (!refPath) return;
+  let target;
+  if (module && !refPath.startsWith('.')) {
+    const prefix = Object.keys(imports).find(key => key.endsWith('/') && refPath.startsWith(key));
+    const mapped = imports[refPath] || (prefix && imports[prefix] + refPath.slice(prefix.length));
+    assert.ok(mapped, `Unknown module in ${from}: ${ref}`);
+    target = path.posix.normalize(mapped);
+  } else {
+    target = path.posix.join(path.posix.dirname(from), refPath);
   }
-  if(file.endsWith('.css'))for(const match of source.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)]+))\s*\)/gi))localReference(file,match[1]??match[2]??match[3]);
+  const found = dir ? [...files].some(file => file.startsWith(target)) : files.has(target);
+  assert.ok(found, `Missing resource or wrong filename case in ${from}: ${ref} (${target})`);
+  references++;
+  return target;
 }
-for(const file of walk(path.join(project,'scripts')).filter(file=>file.endsWith('.mjs'))){
-  const result=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
-  if(result.status!==0)throw Error(result.stderr||'Script syntax failed: '+file);
+
+for (const ref of Object.values(imports)) resource('index.html', ref, { dir: ref.endsWith('/') });
+for (const file of files) {
+  if (!/\.(?:js|mjs|css|html)$/.test(file)) continue;
+  const source = read(file);
+  if (/\.m?js$/.test(file)) {
+    modules.set(file, new vm.SourceTextModule(source, { identifier: file }));
+  } else if (file.endsWith('.css')) {
+    for (const match of source.matchAll(/url\(\s*(?:"([^"]+)"|'([^']+)'|([^\s)]+))\s*\)/gi)) {
+      resource(file, match[1] ?? match[2] ?? match[3]);
+    }
+    for (const [,ref] of source.matchAll(/@import\s+["']([^"']+)["']/g)) resource(file, ref);
+  } else {
+    for (const [,ref] of source.matchAll(/\b(?:src|href)=["']([^"']+)["']/gi)) resource(file, ref);
+  }
 }
-const content={window:{}};
-vm.runInNewContext(fs.readFileSync(path.join(root,'assets/content.js'),'utf8'),content);
-const ids=['jin','xiu','bamboo','print','lantern','lacquer'];
-if(content.window.CRAFTS.length!==ids.length)throw Error('Expected six craft lessons');
-for(const id of ids){
-  const lesson=content.window.CRAFTS.find(c=>c.id===id);
-  if(!lesson||lesson.steps.length!==4||!lesson.quiz.options[lesson.quiz.answer])throw Error('Invalid lesson: '+id);
-  const html=fs.readFileSync(path.join(root,'figures',id+'.html'),'utf8');
-  if(!html.includes('heritageUI')||!html.includes('figure-bridge.js'))throw Error('Scene integration missing: '+id);
+
+// The vendored distribution includes optional addons for other Three builds.
+// Check every parsed first-party module and the entire vendor graph it uses.
+function verifyModule(file) {
+  if (visited.has(file)) return;
+  visited.add(file);
+  const parsed = modules.get(file);
+  assert.ok(parsed, `Expected JavaScript module: ${file}`);
+  const requests = parsed.moduleRequests?.map(request => request.specifier) ?? parsed.dependencySpecifiers;
+  for (const request of requests) verifyModule(resource(file, request, { module: true }));
+  if (file.startsWith('assets/vendor/')) return;
+  const source = read(file);
+  for (const [,ref] of source.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/gi)) {
+    // Markup produced by a view is resolved relative to index.html.
+    if (ref.includes('${step.tool}')) {
+      for (const tool of new Set(STEPS.map(step => step.tool))) {
+        resource('index.html', ref.replace('${step.tool}', tool));
+      }
+    } else if (!ref.includes('${')) resource('index.html', ref);
+  }
+  for (const [,ref] of source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    verifyModule(resource(file, ref, { module: true }));
+  }
+  for (const [,ref] of source.matchAll(/new URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url\s*\)/g)) {
+    const target = resource(file, ref);
+    if (modules.has(target)) verifyModule(target);
+  }
 }
-checkSceneFlows(project,ids);
-console.log(`Passed: ${files.length} website files, ${scripts} browser JavaScript programs, ${references} case-sensitive local references, Node scripts and ${ids.length} scene integrations.`);
+for (const file of modules.keys()) if (!file.startsWith('assets/vendor/')) verifyModule(file);
+
+for (const script of walk(path.join(project,'scripts')).filter(file => file.endsWith('.mjs'))) {
+  new vm.SourceTextModule(fs.readFileSync(script, 'utf8'), { identifier: pathToFileURL(script).href });
+}
+for (const name of ['renderer','carriers','bodyTextures','surface','xipi','finishWorker']) {
+  assert.ok(modules.has('assets/js/core/' + name + '.js'), 'Missing core module ' + name);
+}
+for (const src of ['main.js','views/studio.js','ui/printSheet.js','ui/crossSection.js','ui/curing.js','ui/dock.js']) {
+  assert.ok(modules.has('assets/js/' + src), 'Missing module ' + src);
+}
+for (const [items, expected] of [[SITE.nav,7],[CARRIERS,8],[RECIPES,6],[STEPS,11]]) {
+  assert.equal(new Set(items.map(item => item.id)).size, expected);
+}
+const colorIds = new Set(LACQUER_COLORS.map(color => color.id));
+for (const filename of modelFiles) resource('index.html', 'assets/models/' + filename);
+for (const recipe of RECIPES) {
+  assert.equal(recipe.layers.length, 3);
+  assert.ok([recipe.base, ...recipe.layers].every(id => colorIds.has(id)));
+}
+STEPS.forEach((step, index) => {
+  assert.equal(step.n, index + 1);
+  resource('index.html', 'assets/img/cursors/' + step.tool + '.svg');
+});
+for (const photo of PHOTOS) {
+  resource('index.html', 'assets/photos/' + photo.id + '.jpg');
+  resource('index.html', 'assets/photos/thumb/' + photo.id + '.jpg');
+}
+checkSurface();
+console.log(`Passed: ${modules.size} browser modules parsed, ${visited.size} module dependencies checked, ${references} case-sensitive local references, 8 carriers, 6 recipes, 11 steps, reveal rings, finish gloss and seam brushing.`);

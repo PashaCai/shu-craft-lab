@@ -1,0 +1,10 @@
+.title-page {
+  width: min(88vw, 1240px); margin-inline: auto; min-height: 100svh;
+  display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 24px;
+  align-content: center; padding-block: 105px;
+}
+.title-page h1 { grid-column: 1 / -1; font-size: 56px; line-height: 1.2; }
+.title-page .hero-title {
+  justify-self: start; writing-mode: vertical-rl; white-space: pre-line;
+  font-size: clamp(64px,8vw,136px); line-height: 1.1; letter-spacing: .04em;
+}
