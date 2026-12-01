@@ -8,6 +8,7 @@ import { woodFurniture } from './furniture.js';
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const positiveZ = new V3(0, 0, 1);
 const paper = new THREE.Color('#F1ECE3'), ink = new THREE.Color('#17130F');
+const goldDust = new THREE.Color('#D9B35A');
 const pickerScale = [7.3, 2.75, 4.85, 6.0, 5.3, 7.4, 4.8, 7.6];
 
 // One fixed-size pool. Particles inherit albedo from the exact pickup location.
@@ -283,7 +284,9 @@ export class StudioStage {
     if (maxRadius > 0) this.maxRadius = maxRadius;
     this.pointerDirty = true;
   }
-  get radius() { return this.maxRadius * lerp(.135, 1, this.brush); }
+  get radius() {
+    return this.maxRadius * (this.tool === 'needle' ? lerp(.02, .07, this.brush) : lerp(.135, 1, this.brush));
+  }
   setTurning(value) { this.turning = Boolean(value); }
   setTool(tool) {
     this.stopGesture();
@@ -318,7 +321,17 @@ export class StudioStage {
     this.ring.scale.setScalar(radius * paint.getWorldScale(new V3()).x);
     this.ring.visible = true;
   }
-  showDemoHit(point, normal, radius, tool) {
+  lacquerColor(index) {
+    const color = new THREE.Color('#B8A083');
+    const data = this.selected.paint.material.map?.image?.data;
+    if (data && index != null) {
+      const i = 4 * index;
+      color.setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, THREE.SRGBColorSpace);
+    }
+    return color;
+  }
+
+  showDemoHit(point, normal, radius, tool, index) {
     if (!point || !normal || !this.selected) return;
     const vec = p => p.isVector3 ? p : new V3(p.x ?? p[0], p.y ?? p[1], p.z ?? p[2]);
     const local = vec(point), n = vec(normal);
@@ -326,6 +339,10 @@ export class StudioStage {
     if (tool?.startsWith('sandpaper')) {
       const color = tool === 'sandpaper-coarse' ? new THREE.Color('#C9A57A') : new THREE.Color('#6B625A');
       this.dust.emit(this.ring.position, color, 2);
+    } else if (tool === 'needle') {
+      this.dust.emit(this.ring.position, this.lacquerColor(index), 1);
+    } else if (tool === 'gild') {
+      this.dust.emit(this.ring.position, goldDust, 2);
     } else if (tool === 'polish') {
       this.glint.position.copy(this.ring.position).addScaledVector(n.clone().transformDirection(this.selected.paint.matrixWorld), .48);
       this.glint.intensity = 1.35;
@@ -349,7 +366,8 @@ export class StudioStage {
     const normal = (hit.normal || hit.face.normal).clone().normalize();
     this.ringAt(point, normal);
     const cursor = new URL('../../img/cursors/' + this.tool + '.svg', import.meta.url);
-    this.canvas.style.cursor = 'url("' + cursor.href + '") 12 12, crosshair';
+    const hotspot = this.tool === 'needle' ? '3 28' : this.tool === 'gild' ? '14 24' : '12 12';
+    this.canvas.style.cursor = 'url("' + cursor.href + '") ' + hotspot + ', crosshair';
     if (!apply) return;
     const direction = this.lastDab ? point.clone().sub(this.lastDab) : new V3();
     const travel = direction.length();
@@ -357,17 +375,14 @@ export class StudioStage {
     if (!travel && this.lastDab) return;
     this.handlers.onDab?.(point, normal, this.radius, travel, direction.normalize());
     this.lastDab = point;
-    if (this.tool.startsWith('sandpaper')) {
+    if (this.tool === 'needle' || this.tool.startsWith('sandpaper')) {
       const map = hit.object.material.map?.image;
-      const color = new THREE.Color('#B8A083');
-      if (map?.data && hit.uv) {
-        const i = 4 * (clamp(Math.floor(hit.uv.y * map.height), 0, map.height - 1) * map.width + clamp(Math.floor(hit.uv.x * map.width), 0, map.width - 1));
-        color.setRGB(map.data[i] / 255, map.data[i + 1] / 255, map.data[i + 2] / 255, THREE.SRGBColorSpace);
-      }
-      const n = Math.min(40 - this.emitted, this.tool === 'sandpaper-wet' ? 1 : 5);
-      this.dust.emit(hit.point, color, n);
+      const index = map && hit.uv ? clamp(Math.floor(hit.uv.y * map.height), 0, map.height - 1) * map.width
+        + clamp(Math.floor(hit.uv.x * map.width), 0, map.width - 1) : null;
+      const n = this.tool === 'needle' ? 1 : Math.min(40 - this.emitted, this.tool === 'sandpaper-wet' ? 1 : 5);
+      this.dust.emit(hit.point, this.lacquerColor(index), n);
       this.emitted += n;
-    }
+    } else if (this.tool === 'gild') this.dust.emit(hit.point, goldDust, 2);
     if (this.tool === 'polish') {
       this.glint.position.copy(hit.point).addScaledVector(normal.transformDirection(hit.object.matrixWorld), .48);
       this.glint.intensity = 1.35;
@@ -378,6 +393,17 @@ export class StudioStage {
     if (this.gesture === 'paint') this.handlers.onStrokeEnd?.();
     this.gesture = null;
     this.lastDab = this.previousScreen = null;
+  }
+
+  paintTo(pointer) {
+    if (this.previousScreen) {
+      const spacing = Math.max(4, this.radius * this.displayScale * this.view.host.clientHeight / this.camera.position.distanceTo(this.aim));
+      const distance = this.previousScreen.distanceTo(pointer);
+      const samples = clamp(Math.ceil(distance / spacing), 1, this.tool === 'needle' ? 128 : 8);
+      for (let i = 1; i < samples; i++) this.inspect(this.previousScreen.clone().lerp(pointer, i / samples), true);
+    }
+    this.inspect(pointer, true);
+    this.previousScreen = pointer.clone();
   }
 
   bindInput() {
@@ -439,7 +465,10 @@ export class StudioStage {
     const up = (e, cancel) => {
       if (!this.pointers.has(e.pointerId)) return;
       const point = pt(e);
-      if (!cancel && this.gesture === 'paint') this.inspect(point, true);
+      if (!cancel && this.gesture === 'paint') {
+        if (this.tool === 'needle') this.paintTo(point);
+        else this.inspect(point, true);
+      }
       if (!cancel && this.gesture === 'pick' && this.pickId && this.down.distanceTo(point) < 9) this.handlers.onPick?.(this.pickId);
       this.pointers.delete(e.pointerId);
       this.stopGesture();
@@ -500,13 +529,11 @@ export class StudioStage {
     if (this.inside && (this.pointerDirty || (this.turning && this.gesture === 'paint')) && !['orbit', 'pinch'].includes(this.gesture)) {
       this.scene.updateMatrixWorld(true);
       const apply = this.gesture === 'paint';
-      if (apply && this.previousScreen) {
-        const spacing = Math.max(4, this.radius * this.displayScale * this.view.host.clientHeight / this.camera.position.distanceTo(this.aim));
-        const samples = clamp(Math.ceil(this.previousScreen.distanceTo(this.pointer) / spacing), 1, 8);
-        for (let i = 1; i < samples; i++) this.inspect(this.previousScreen.clone().lerp(this.pointer, i / samples), true);
+      if (apply) this.paintTo(this.pointer);
+      else {
+        this.inspect(this.pointer, false);
+        this.previousScreen = null;
       }
-      this.inspect(this.pointer, apply);
-      this.previousScreen = apply ? this.pointer.clone() : null;
       this.pointerDirty = false;
     }
     if (this.phase === 'finished') {

@@ -1,4 +1,5 @@
-import { CARRIERS, FINISH, STEPS } from '../data/content.js';
+import { CARRIERS, FINISH, LACQUER_COLORS, QIANGJIN, STEPS } from '../data/content.js';
+import { MOTIF_ASPECT, motifCell } from '../data/motifs.js';
 import { StudioStage } from '../core/studioStage.js';
 import { LacquerSurface } from '../core/surface.js';
 import { createDock } from '../ui/dock.js';
@@ -16,6 +17,24 @@ function localDate() {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+function guideCards(recipe) {
+  const ground = LACQUER_COLORS.find(color => color.id === recipe.layers[2]).hex;
+  const cards = QIANGJIN.motifs.map(({ id, name }) => {
+    const cell = motifCell(id);
+    const width = MOTIF_ASPECT * 3;
+    const paths = cell.map(line => 'M' + line.map(([u, v]) => `${u.toFixed(3)},${(-v).toFixed(3)}`).join('L')).join('');
+    const lines = id === 'free' ? '<path d="M1.5 .35L3.3 -.35"/>' :
+      `<defs><path id="cell-${id}" d="${paths}"/></defs>` +
+      [0, 1, 2].map(i => `<use href="#cell-${id}" x="${i * MOTIF_ASPECT}"/>`).join('');
+    return `<button type="button" data-motif="${id}" aria-pressed="false">
+      <svg viewBox="0 -.7 ${width} 1.4" aria-hidden="true"><g fill="none" stroke="#D9B35A" stroke-width=".045" stroke-linejoin="round" stroke-linecap="round">${lines}</g></svg>
+      <span>${name}</span></button>`;
+  }).join('');
+  return `<div class="motif-panel" style="--motif-ground:${ground}" role="group" aria-labelledby="motif-title">
+    <h2 id="motif-title">${QIANGJIN.guideTitle}</h2><div class="motif-cards">${cards}</div>
+    <p class="motif-text" aria-live="polite"></p><p>${QIANGJIN.guideHint}</p></div>`;
+}
+
 export function mountStudio(container, signal) {
   const studio = document.createElement('div');
   studio.className = 'studio route-enter';
@@ -25,7 +44,7 @@ export function mountStudio(container, signal) {
   const ui = studio.querySelector('.studio-ui');
   const events = new AbortController();
   let stage, surface, selected, carrier, recipe, step, dock, section, cure, demo;
-  let phase, workId, date, stamp, burnNote, metrics;
+  let phase, workId, date, stamp, burnNote, metrics, tool, motif;
   let brush = .44, turning = false, done = false, drawing = false;
   let generation = 0, lastUi = 0;
   let benchPositions = [];
@@ -88,6 +107,7 @@ export function mountStudio(container, signal) {
     turning = false;
     brush = .44;
     benchPositions = [];
+    delete studio.dataset.step;
     setPhase('carrier');
     stage.setTool(null);
     stage.setOrbitMode(false);
@@ -122,16 +142,20 @@ export function mountStudio(container, signal) {
   function presentStep(i) {
     setPhase('work');
     step = STEPS[i];
+    studio.dataset.step = step.id;
     dock = section = null;
     done = false;
     surface.setStep(step);
-    stage.setTool(step.tool);
-    ui.innerHTML = `<ol class="step-rail" aria-label="十一道工序">${STEPS.map(s => `<li class="${s.n < step.n ? 'passed' : ''}" ${s.n === step.n ? 'aria-current="step"' : ''}><span>${s.name}</span></li>`).join('')}</ol>
+    tool = step.tool;
+    surface.setTool(tool);
+    stage.setTool(tool);
+    ui.innerHTML = `<ol class="step-rail" aria-label="${STEPS.length} 道工序">${STEPS.map(s => `<li class="${s.n < step.n ? 'passed' : ''} ${s.extra ? 'extra' : ''}" ${s.n === step.n ? 'aria-current="step"' : ''}><span>${s.name}</span></li>`).join('')}</ol>
       <section class="step-copy">
-        <div class="step-number">${String(step.n).padStart(2, '0')} / 11 <span class="stamp-place" aria-live="polite"></span></div>
+        <div class="step-number">${String(step.n).padStart(2, '0')} / ${STEPS.length} <span class="stamp-place" aria-live="polite"></span></div>
         <h1>${step.name}</h1><p>${step.text}</p>
         <details class="step-why"><summary>为什么？</summary><p>${step.why}</p></details>
         <span class="real-time">工作室里：${step.real}</span><p class="burn-note" role="status"></p>
+        ${step.goal.type === 'qiangjin' ? guideCards(recipe) : ''}
       </section>
       <button class="studio-restart" type="button">重新开始</button>`;
     stamp = ui.querySelector('.stamp-place');
@@ -139,16 +163,40 @@ export function mountStudio(container, signal) {
     ui.querySelector('.studio-restart').onclick = showPicker;
     section = createCrossSection(carrier, recipe);
     dock = createDock(step, brush, {
-      toggle, undo, demo: demonstrate, next: advance,
+      toggle, undo, demo: demonstrate, next: advance, selectTool,
       brush(value) { brush = value; stage.setBrush(value, surface.maxRadius); }
     });
     ui.append(section.element, dock.element);
+    if (step.goal.type === 'qiangjin') {
+      ui.querySelector('.motif-cards').onclick = event => {
+        const card = event.target.closest('[data-motif]');
+        if (available() && card && card.dataset.motif !== motif) chooseMotif(card.dataset.motif);
+      };
+      chooseMotif(QIANGJIN.motifs[0].id);
+    } else update();
+  }
+  function chooseMotif(id) {
+    stopStroke();
+    motif = id;
+    surface.setGuide(id);
+    for (const button of ui.querySelectorAll('[data-motif]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.motif === id));
+    }
+    ui.querySelector('.motif-text').textContent = QIANGJIN.motifs.find(card => card.id === id).text;
+    update();
+  }
+  function selectTool(id) {
+    if (!available() || !step.tools?.includes(id) || tool === id) return;
+    stopStroke();
+    tool = id;
+    surface.setTool(id);
+    stage.setTool(id);
     update();
   }
   function update() {
     if (!dock || phase !== 'work' || !surface) return;
     metrics = surface.metrics();
-    dock.update(metrics, { turning: turning || !!demo, locked: !!(demo || cure), demonstrating: !!demo, canUndo: surface.canUndo });
+    dock.update(metrics, { tool, turning: turning || !!demo, locked: !!(demo || cure), demonstrating: !!demo, canUndo: surface.canUndo });
     section.update(step, metrics);
     if (metrics.done !== done) {
       done = metrics.done;
@@ -174,10 +222,13 @@ export function mountStudio(container, signal) {
   function demonstrate() {
     if (!available()) return;
     stopStroke();
+    if (step.goal.type === 'qiangjin' && motif === 'free') chooseMotif(QIANGJIN.motifs[0].id);
+    for (const button of ui.querySelectorAll('[data-motif]')) button.disabled = true;
     demo = { start: performance.now() };
     stage.setTool(null);
     stage.setTurning(true);
     surface.demo(0);
+    tool = surface.tool;
     update();
   }
   function onFrame() {
@@ -186,11 +237,16 @@ export function mountStudio(container, signal) {
     if (demo) {
       const t = Math.min(1, (now - demo.start) / 3600);
       const hit = surface.demo(t);
-      if (hit) stage.showDemoHit(hit.point, hit.normal, hit.radius, step.tool);
+      if (hit) {
+        if (hit.tool) tool = hit.tool;
+        stage.showDemoHit(hit.point, hit.normal, hit.radius, tool, hit.index);
+      }
       if (t >= 1) {
         demo = null;
         stage.setTurning(turning);
-        stage.setTool(step.tool);
+        surface.setTool(tool);
+        stage.setTool(tool);
+        for (const button of ui.querySelectorAll('[data-motif]')) button.disabled = false;
         update();
       }
     }
@@ -217,8 +273,9 @@ export function mountStudio(container, signal) {
     cure = createCuring(ui, step, t => surface.cure(t), next);
   }
   function finish() {
-    setPhase('finish');
+    surface.setGuide(null);
     surface.flush(Infinity);
+    setPhase('finish');
     stage.finish();
     date = localDate();
     workId = globalThis.crypto?.randomUUID?.() || `work-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -238,7 +295,7 @@ export function mountStudio(container, signal) {
       if (!button || busy) return;
       const action = button.dataset.action;
       if (action === 'again') return showPicker();
-      const work = { id: workId, name: input.value.trim() || carrier.name, date, carrier, recipe };
+      const work = { id: workId, name: input.value.trim() || carrier.name, date, carrier, recipe, motif };
       busy = true;
       try {
         if (action === 'save') {
@@ -267,6 +324,7 @@ export function mountStudio(container, signal) {
       stopStroke();
       stage.setOrbitMode(true);
     } else if (!event.repeat) {
+      if ((key === '1' || key === '2') && step.tools) { event.preventDefault(); selectTool(step.tools[Number(key) - 1]); }
       if (key === 't') { event.preventDefault(); toggle(); }
       if (key === 'z') { event.preventDefault(); undo(); }
       if (key === 'enter' && surface.metrics().done) { event.preventDefault(); advance(); }
@@ -299,6 +357,9 @@ export function mountStudio(container, signal) {
     return dispose;
   }
   window.addEventListener('keydown', keydown, { signal: events.signal });
+  matchMedia('(max-width: 760px)').addEventListener('change', event => {
+    if (phase === 'work' && step.goal.type === 'qiangjin' && section) section.element.open = !event.matches;
+  }, { signal: events.signal });
   window.addEventListener('keyup', e => { if (e.code === 'Space') stage.setOrbitMode(false); }, { signal: events.signal });
   window.addEventListener('blur', () => { stage.setOrbitMode(false); stopStroke(); }, { signal: events.signal });
   if (signal?.aborted) { dispose(); return dispose; }

@@ -111,6 +111,8 @@ const pearlColor = Array.from({
 // Art direction: nacre reads as a cool pearl grey with drifting hue, not as
 // flat white dots; the thin-film iridescence adds the travelling colour.
 const coatFields = ['c0', 'c1', 'c2'];
+const chalkColor = [234, 228, 216], sepiaColor = [96, 74, 60];
+const goldColor = [214, 174, 92];
 export function composeTexel(s, i, colors, out = texelResult(), wetScale = 1) {
   const sand = s.sand1[i],
     sealed = s.seal[i],
@@ -212,6 +214,47 @@ export function composeTexel(s, i, colors, out = texelResult(), wetScale = 1) {
   out.iridescence = irid;
   out.metalness = metal;
   out.height = clamp(height);
+
+  // The worker has no decoration channels. Leave the polished stack intact
+  // wherever the maker has neither transferred chalk nor incised the surface.
+  const q = s.Q?.[i] ?? 0, guide = s.guide?.[i] ?? 0;
+  const lum = .3 * rgb[0] + .59 * rgb[1] + .11 * rgb[2];
+  if (q < .05 && guide > 0) {
+    // Art direction: white chalk vanishes on pale lacquer, so light grounds
+    // take a sepia transfer powder instead.
+    const dark = smooth(110, 170, lum);
+    for (let ch = 0; ch < 3; ch++) rgb[ch] = mix(rgb[ch], mix(chalkColor[ch], sepiaColor[ch], dark), .55 * guide);
+    out.roughness = mix(out.roughness, .9, .6 * guide);
+    out.clearcoat *= 1 - .5 * guide;
+  }
+  if (q > 0) {
+    const g = s.G?.[i] ?? 0;
+    const cut = smooth(.15, .45, q);
+    // A fresh cut keeps the lacquer's hue: pale coats read as a shadowed
+    // groove, dark coats as a dusty lighter line.
+    const target = lum * .62 + 34;
+    for (let ch = 0; ch < 3; ch++) {
+      const groove = Math.max(0, mix(rgb[ch] + target - lum, target, .3));
+      rgb[ch] = mix(rgb[ch], groove, cut);
+    }
+    out.roughness = mix(out.roughness, .62, cut);
+    out.clearcoat = mix(out.clearcoat, 0, cut);
+    out.clearcoatRoughness = mix(out.clearcoatRoughness, .5, cut);
+    out.metalness *= 1 - cut;
+    out.iridescence *= 1 - cut;
+
+    const gold = cut * g;
+    if (gold > 0) {
+      const fleck = .9 + .16 * grain;
+      for (let ch = 0; ch < 3; ch++) rgb[ch] = mix(rgb[ch], goldColor[ch] * fleck, gold);
+      out.metalness = mix(out.metalness, 1, gold);
+      out.roughness = mix(out.roughness, .3 + .12 * grain, gold);
+      out.clearcoat = mix(out.clearcoat, .1, gold);
+      out.clearcoatRoughness = mix(out.clearcoatRoughness, .3, gold);
+      out.iridescence *= 1 - gold;
+    }
+    out.height = clamp(out.height - .14 * q * (1 - .6 * g));
+  }
   return out;
 }
 export function writeTexel(maps, index, sample, hue) {

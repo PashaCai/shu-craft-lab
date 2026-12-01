@@ -1,6 +1,6 @@
 import { CARRIERS, FINISH } from '../data/content.js';
 import { CabinetStage } from '../core/cabinetStage.js';
-import { readCabinet, removeFromCabinet } from '../ui/cabinetStore.js';
+import { motifName, readCabinet, removeFromCabinet } from '../ui/cabinetStore.js';
 import { printProcessSheet, saveFinishedImage } from '../ui/printSheet.js';
 import { mountPhotoWall } from '../ui/photoWall.js';
 
@@ -72,10 +72,10 @@ export function mountCabinet(host, signal) {
     }
     function inspect(item) {
       selected = item;
-      const { name, recipe, date } = item.record;
+      const { name, recipe, date, motif } = item.record;
       room.dataset.mode = 'inspect';
       details.querySelector('h2').textContent = name;
-      details.querySelector('.cabinet-recipe').textContent = recipe.name;
+      details.querySelector('.cabinet-recipe').textContent = [recipe.name, motifName(motif)].filter(Boolean).join(' · ');
       details.querySelector('time').textContent = date;
       details.hidden = false;
       pager.hidden = true;

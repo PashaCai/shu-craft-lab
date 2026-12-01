@@ -1,5 +1,11 @@
+import { QIANGJIN } from '../data/content.js';
+
 const key = 'shuzuo.cabinet.v1';
 const byteLimit = 150 * 1024;
+
+export function motifName(id) {
+  return QIANGJIN.motifs.find(motif => motif.id === id)?.name;
+}
 
 function canvas(width, height) {
   const result = document.createElement('canvas');
@@ -43,7 +49,7 @@ export function removeFromCabinet(id) {
   localStorage.setItem(key, JSON.stringify(readCabinet().filter(record => record.id !== id)));
 }
 
-export function saveToCabinet(work, surface) {
+export function saveToCabinet({ id, name, date, motif, carrier, recipe }, surface) {
   const records = readCabinet();
 
   const color = mapCanvas(surface.colorTex);
@@ -51,13 +57,13 @@ export function saveToCabinet(work, surface) {
   const extra = mapCanvas(surface.extraTex);
   for (const scale of [1, .75, .5, .375, .25, .125]) {
     const item = {
-      ...work, carrier: work.carrier.id, recipe: { ...work.recipe, layers: [...work.recipe.layers] },
+      id, name, date, motif, carrier: carrier.id, recipe: { ...recipe, layers: [...recipe.layers] },
       colorJpeg: encode(color, 512, scale, 'image/jpeg'),
       ormPng: encode(orm, 256, scale, 'image/png'),
       extraPng: encode(extra, 256, scale, 'image/png')
     };
     if (new Blob([JSON.stringify(item)]).size > byteLimit) continue;
-    const index = records.findIndex(entry => entry.id === work.id);
+    const index = records.findIndex(entry => entry.id === id);
     if (index === -1) records.push(item);
     else records[index] = item;
     localStorage.setItem(key, JSON.stringify(records));

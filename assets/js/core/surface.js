@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { bodyRoughness, sampleBody } from './bodyTextures.js';
 import { clamp, smooth, noise, fbm, palette, composeTexel, writeTexel, texelResult, exposure, depthAtPlane, LAYER_THICKNESS, thicknesses, coatBelowTop, relief } from './xipi.js';
 import { meshData, rasterize, SpatialHash, tangentFrame, stampCluster, randomSeed, scatter, spiralOrder } from './surfaceMap.js';
+import { projectBand, motifDistances } from './guide.js';
 const fields = ['sand1', 'seal', 'putty', 'grain', 'sand2', 'base', 'H', 'shell', 'hue', 'c0', 'c1', 'c2', 'wet', 'R', 'P', 'waterTime'];
+const decorationFields = ['Q', 'Qm', 'G', 'guide'];
 const stepField = {
   layer1: 'c0',
   layer2: 'c1',
@@ -200,6 +202,7 @@ export class LacquerSurface {
   setStep(step) {
     this.endStroke();
     this.step = step;
+    this.tool = step.tool;
     this.channel = stepField[step.id] || step.id;
     this.undoStroke = null;
     this.demoState = null;
@@ -209,6 +212,44 @@ export class LacquerSurface {
     this.uniforms.studioMoisture.value = 1;
     this.startTime = performance.now();
     this.material.bumpScale = this.map.extent * (step.n >= 6 ? .006 : .0025);
+    if (step.goal.type === 'qiangjin' && !this.guideDist) {
+      const size = this.map.A.length;
+      for (const key of decorationFields) {
+        this.state[key] = new Float32Array(size);
+        this.sums[key] = 0;
+      }
+      this.guideDist = new Float32Array(size).fill(Infinity);
+      this.band = projectBand(this.map, this.carrier.id);
+    }
+  }
+  setTool(tool) {
+    if (tool === this.tool) return;
+    this.endStroke();
+    this.tool = tool;
+  }
+  setGuide(id) {
+    this.endStroke();
+    this.undoStroke = null;
+    this.demoState = null;
+    this.guideId = id;
+    if (!this.band) return;
+    const printed = id && id !== 'free';
+    if (printed) motifDistances(this.band, id, this.guideDist);
+    else this.guideDist.fill(Infinity);
+    const { P } = this.map, { ids } = this.band;
+    const chalkWidth = this.maxRadius * .028;
+    for (let k = 0; k < ids.length; k++) {
+      const i = ids[k], d = this.guideDist[i];
+      let chalk = 0;
+      if (d < chalkWidth) {
+        const j = 3 * i;
+        chalk = (1 - smooth(.5, 1, d / chalkWidth)) *
+          (.75 + .25 * noise(P[j] * 40, P[j + 1] * 40, P[j + 2] * 40));
+      }
+      if (this.state.guide[i] === Math.fround(chalk)) continue;
+      this.put('guide', i, chalk);
+      this.mark(i);
+    }
   }
   beginStroke() {
     if (this.stroke || !this.step) return;
@@ -218,6 +259,7 @@ export class LacquerSurface {
     if (this.step.tool === 'sandpaper-wet') channels = [key, 'wet', 'waterTime'];
     if (key === 'putty') channels = ['putty', 'grain', 'wet'];
     if (key === 'shell') channels = ['H', 'shell', 'hue', 'wet'];
+    if (this.step.goal.type === 'qiangjin') channels = decorationFields;
     this.stroke = new Stroke(channels, this.count, this.seed);
     this.serial++;
     this.lastPoint = null;
@@ -271,13 +313,17 @@ export class LacquerSurface {
   dab(point, normal, radius, flow = .22) {
     if (!this.step) return;
     if (!this.stroke) this.beginStroke();
-    radius = Math.max(this.maxRadius * .025, Math.min(this.maxRadius, radius));
+    const minimum = this.tool === 'needle' ? .02 : .025;
+    radius = Math.max(this.maxRadius * minimum, Math.min(this.maxRadius, radius));
     const previous = this.lastPoint,
       delta = previous ? point.clone().sub(previous) : new THREE.Vector3();
     const length = delta.length();
     const tangent = length ? delta.clone().addScaledVector(normal, -delta.dot(normal)).normalize() : new THREE.Vector3();
     if (tangent.lengthSq() < .5) tangent.copy(tangentFrame(normal)[0]);
-    if (this.channel === 'shell') {
+    if (this.tool === 'needle') {
+      const continuous = previous && length < this.maxRadius * .5 && this.lastNormal.dot(normal) > .6;
+      this.incise(point, normal, continuous ? previous : point, radius);
+    } else if (this.channel === 'shell') {
       const spacing = radius * 1.65;
       if (!this.lastStamp || point.distanceTo(this.lastStamp) >= spacing) {
         this.place(point, normal, radius);
@@ -295,16 +341,42 @@ export class LacquerSurface {
           center.lerpVectors(previous, point, k / samples);
           n.lerpVectors(this.lastNormal, normal, k / samples).normalize();
         }
-        this.brush(center, n, tangent, radius, flow, length / samples);
+        this.brush(center, n, tangent, radius, flow, this.tool === 'gild' && !continuous ? 0 : length / samples);
       }
     }
     this.lastPoint = point.clone();
     this.lastNormal = normal.clone();
   }
+  cut(i, profile) {
+    if (profile <= this.state.Q[i]) return;
+    this.remember(i);
+    this.put('Q', i, profile);
+    this.put('Qm', i, this.state.Q[i] > .05 ? 1 : 0);
+    this.mark(i);
+  }
+  incise(point, normal, start, radius) {
+    const middle = point.clone().lerp(start, .5);
+    const axis = point.clone().sub(start);
+    const reach = axis.length() / 2 + radius * 1.5;
+    axis.addScaledVector(normal, -axis.dot(normal));
+    const length2 = axis.lengthSq();
+    this.hash.visit(middle, normal, reach, (i, x, y, z) => {
+      const depth = x * normal.x + y * normal.y + z * normal.z;
+      x -= depth * normal.x;
+      y -= depth * normal.y;
+      z -= depth * normal.z;
+      const t = length2 ? Math.min(.5, Math.max(-.5, (x * axis.x + y * axis.y + z * axis.z) / length2)) : 0;
+      x -= t * axis.x;
+      y -= t * axis.y;
+      z -= t * axis.z;
+      const d2 = x * x + y * y + z * z;
+      if (d2 < radius * radius) this.cut(i, clamp(1.6 * (1 - Math.sqrt(d2) / radius)));
+    });
+  }
   brush(point, normal, tangent, radius, flow, length) {
     const s = this.state,
       key = this.channel,
-      tool = this.step.tool,
+      tool = this.tool,
       pos = this.map.P;
     const side = new THREE.Vector3().crossVectors(normal, tangent);
     const time = (performance.now() - this.startTime) / 1000;
@@ -317,6 +389,14 @@ export class LacquerSurface {
       if (distance >= 1) return;
       const f = 1 - smooth(.35, 1, distance),
         j = i * 3;
+      if (tool === 'gild') {
+        if (!(s.Qm[i] && s.G[i] < 1) && !s.guide[i]) return;
+        this.remember(i);
+        if (s.Qm[i]) this.put('G', i, clamp(s.G[i] + f * (.12 + .5 * length / radius)));
+        if (s.guide[i]) this.put('guide', i, s.guide[i] * (1 - .6 * f));
+        this.mark(i);
+        return;
+      }
       this.remember(i);
       if (key === 'R') {
         this.setDepth(i, clamp(s.R[i] + flow * .15 * f));
@@ -398,6 +478,16 @@ export class LacquerSurface {
     let value = means[this.channel];
     if (goal.type === 'count') value = this.count;
     if (goal.type === 'reveal') value = Math.max(0, this.revealed / total);
+    if (goal.type === 'qiangjin') {
+      const incised = this.sums.Qm / total;
+      const fill = clamp(this.sums.G / Math.max(this.sums.Qm, 1e-10));
+      const enough = incised >= goal.min, gilding = this.tool === 'gild';
+      return {
+        incised, fill, tool: this.tool, value: gilding ? fill : incised,
+        progress: gilding ? (enough ? clamp(fill / goal.fill) : 0) : clamp(incised / goal.min),
+        done: enough && fill >= goal.fill, burn, meanR: means.R, count: this.count, means
+      };
+    }
     return {
       value,
       progress: clamp(value / goal.min),
@@ -494,7 +584,59 @@ export class LacquerSurface {
     }
     return .52;
   }
+  demoDecoration(t) {
+    if (!this.guideId || this.guideId === 'free') this.setGuide('yun');
+    const { P, N, valid } = this.map, s = this.state;
+    const width = this.maxRadius * .042;
+    if (!this.demoState) {
+      this.endStroke();
+      this.beginStroke();
+      const needsCut = this.metrics().incised < this.step.goal.min;
+      const { flat, cx, cz } = this.band;
+      const hits = [];
+      for (let k = 0; k < valid.length; k++) {
+        const i = valid[k];
+        if (!(needsCut && this.guideDist[i] < width) && !s.Qm[i] && !s.guide[i]) continue;
+        const j = i * 3, x = P[j] - cx;
+        hits.push({ i, along: flat ? x : Math.atan2(P[j + 2] - cz, x) });
+      }
+      hits.sort((a, b) => a.along - b.along);
+      const gild = Uint32Array.from(hits, hit => hit.i);
+      const cut = needsCut ? gild.filter(i => this.guideDist[i] < width) : new Uint32Array();
+      this.demoState = { cut, gild, cutCursor: 0, gildCursor: 0, split: needsCut ? .62 : 0 };
+    }
+    const demo = this.demoState;
+    const cutEnd = demo.split ? Math.floor(clamp(t / demo.split) * demo.cut.length) : 0;
+    while (demo.cutCursor < cutEnd) {
+      const i = demo.cut[demo.cutCursor++];
+      this.cut(i, clamp(1.6 * (1 - this.guideDist[i] / width)));
+    }
+    const gildEnd = Math.floor(clamp((t - demo.split) / (1 - demo.split)) * demo.gild.length);
+    while (demo.gildCursor < gildEnd) {
+      const i = demo.gild[demo.gildCursor++];
+      if (!(s.Qm[i] && s.G[i] < 1) && !s.guide[i]) continue;
+      this.remember(i);
+      if (s.Qm[i]) this.put('G', i, 1);
+      this.put('guide', i, 0);
+      this.mark(i);
+    }
+    const gilding = !demo.split || t > demo.split;
+    this.tool = gilding ? 'gild' : 'needle';
+    const sequence = gilding ? demo.gild : demo.cut;
+    const index = sequence[Math.max(0, (gilding ? gildEnd : cutEnd) - 1)];
+    if (t >= 1) {
+      this.endStroke();
+      this.demoState = null;
+    }
+    if (index === undefined) return null;
+    return {
+      index, tool: this.tool, radius: gilding ? this.maxRadius * .72 : width,
+      point: new THREE.Vector3().fromArray(P, 3 * index),
+      normal: new THREE.Vector3().fromArray(N, 3 * index)
+    };
+  }
   demo(t) {
+    if (this.step.goal.type === 'qiangjin') return this.demoDecoration(t);
     const {
         order,
         map,
