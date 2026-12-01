@@ -6,7 +6,7 @@ export const SITE = {
   nameEn: 'Shu Craft — Lacquer',
   seal: '蜀作',
   heroTitle: '一层漆，\n一层时间。',
-  heroLead: '从一只葫芦、一颗木珠开始，在屏幕上走完一件犀皮漆器的十一道工序，再带着你的工艺单，去工作室亲手做一次。',
+  heroLead: '从一只葫芦、一颗木珠开始，在屏幕上走完犀皮漆的十一道工序，再用戗金刻上自己的纹样；然后带着你的工艺单，去工作室亲手做一次。',
   heroCta: '开始做一件漆器',
   heroHint: '点空白处丢进一件漆器 · 拖动它们 · 甩出画面即可拿走',
   nav: [
@@ -165,9 +165,11 @@ export const RECIPES = [
 ];
 
 // —— 动手髹漆：流程 ——
-// 0 选胎、配色 → 1–11 工作室流程板上的 11 道工序 → 成品
-// tool: sandpaper-coarse | brush | spatula | sandpaper-wet | tweezers | polish
+// 0 选胎、配色 → 1–11 工作室流程板上的 11 道工序 → 12 戗金（流程板之外加的一道装饰，extra:true）→ 成品
+// tool: sandpaper-coarse | brush | spatula | sandpaper-wet | tweezers | polish | needle | gild
+// tools: 一道工序里可切换的多件工具（按使用顺序）
 // goal.type: coverage(覆盖率) | count(放置数量) | reveal(显纹度) | polish(光泽度)
+//            | qiangjin(min = 刻线面积占比，fill = 刻痕上金比例)
 export const STEPS = [
   { n: 1, id: 'sand1', name: '打磨', tool: 'sandpaper-coarse', verb: '在胎面上来回拖动砂纸',
     text: '用粗砂纸把胎面打磨平整，去掉毛刺。', why: '胎面越平，后面的灰与漆越均匀。瓷胎要"打毛"，漆才抓得住。',
@@ -202,8 +204,32 @@ export const STEPS = [
     real: '数小时，边磨边看', goal: { type: 'reveal', min: 0.45, maxBurn: 0.05 } },
   { n: 11, id: 'polish', name: '抛光', tool: 'polish', verb: '画圈推擦漆面',
     text: '用细粉与油反复推擦，直到漆面像镜子一样映出光。', why: '传统叫"推光"：手掌蘸细灰推磨，漆面越推越亮。',
-    real: '约一小时', goal: { type: 'polish', min: 0.8 } }
+    real: '约一小时', goal: { type: 'polish', min: 0.8 } },
+  { n: 12, id: 'qiangjin', name: '戗金', tool: 'needle', tools: ['needle', 'gild'], extra: true,
+    verb: '先用针刀刻线，再用丝绵把金粉揉进刻痕',
+    text: '选一张纹样稿"过稿"到漆面上，用针刀沿线刻出细痕；再换丝绵，把金粉揉进刻痕，擦净余金，只留下一道道金线。',
+    why: '戗金的金在"线里"：刻痕里先擦一层金胶漆，等它将干未干，再上金箔或金粉，金就牢牢咬在刻痕里，平整漆面上的余金一擦就掉。线要一气呵成——停顿与回刀，都会留在漆上。',
+    real: '刻线一两个小时；金胶漆将干未干时上金', goal: { type: 'qiangjin', min: 0.012, fill: 0.9 } }
 ];
+
+// —— 戗金：纹样稿 ——  id 对应 data/motifs.js；free = 不用稿，自由刻
+export const QIANGJIN = {
+  guideTitle: '纹样稿',
+  guideHint: '白粉印出的稿线只是参考，刻到哪里由你决定。',
+  motifs: [
+    { id: 'yun', name: '卷云', text: '云头相向卷入，一笔 S 形云脚相连。' },
+    { id: 'hui', name: '回纹', text: '方折回旋，一笔到底，寓意绵延不断。' },
+    { id: 'chanzhi', name: '缠枝', text: '主藤起伏，卷须与叶片交替生出。' },
+    { id: 'free', name: '自由刻', text: '不用稿，直接在漆面上刻你自己的纹样。' }
+  ],
+  tools: { needle: '针刀', gild: '丝绵 · 金粉' },
+  metrics: { needle: '刻线', gild: '上金' },
+  remaining: {
+    needle: gap => `再刻 ${gap}% 的线`,
+    switch: '刻好了就换丝绵上金',
+    gild: gap => `刻痕里还有 ${gap}% 没上金`
+  }
+};
 
 export const CURING = {
   title: '送进荫房',
@@ -213,7 +239,7 @@ export const CURING = {
 
 export const FINISH = {
   title: '成器',
-  text: '十一道工序，在屏幕上只用了几分钟；在工作室里，它要几周。把这件作品存进展柜，再带着工艺单去亲手做一次。',
+  text: '十二道工序，在屏幕上只用了几分钟；在工作室里，它要几周。把这件作品存进展柜，再带着工艺单去亲手做一次。',
   actions: { save: '存入展柜', image: '保存成品图', sheet: '打印工艺单', again: '再做一件' }
 };
 
@@ -236,6 +262,12 @@ export const TECHNIQUES = [
     id: 'miaojin', name: '描金', alias: '',
     text: '在黑漆或朱漆地上，用金漆或金粉描出纹样。线条的轻重缓急，全在一支笔上。',
     photos: ['black-bowl-gold-line']
+  },
+  {
+    id: 'qiangjin', name: '戗金', alias: '鎗金 · 日本称沈金',
+    text: '在已经髹好、推光的漆面上，用针或刀刻出细线，刻痕里擦进金胶漆，再把金箔或金粉压进去，擦净余金。纹样成了嵌在漆面以下的金线，摸上去几乎是平的。',
+    note: '已知较早的实物出自江苏武进的南宋墓；明代最为流行。元代前后传到日本，称"沈金"。成都漆艺的"拉刀针刻"，同样是以针与刀在漆面上走线。',
+    photos: [], diagram: 'qiangjin'
   },
   {
     id: 'sajin', name: '洒金', alias: '撒金',
@@ -310,11 +342,13 @@ export const PHOTOS = [
 // —— 去工作室 ——
 export const VISIT = {
   title: '然后，去工作室',
-  lead: '屏幕上的十一道工序，帮你先弄懂"为什么"。真正的漆，要用手去摸、用时间去等。',
+  lead: '屏幕上的十二道工序，帮你先弄懂"为什么"。真正的漆，要用手去摸、用时间去等。',
+  boardNote: '流程板从右往左竖读——这正是网站里前 11 道工序的来源。第 12 道戗金，是犀皮漆做成之后再加的一道装饰。',
   compare: [
     { k: '一道漆的荫干', online: '两秒动画', offline: '一到三天' },
     { k: '一件犀皮漆作品', online: '十几分钟', offline: '两三周甚至更久' },
-    { k: '打磨', online: '拖动鼠标', offline: '蘸水手磨，边磨边看' }
+    { k: '打磨', online: '拖动鼠标', offline: '蘸水手磨，边磨边看' },
+    { k: '戗金', online: '拖动针刀、揉上金粉', offline: '针刀刻线，金胶漆将干未干时上金' }
   ],
   bring: ['打印好的工艺单（在"成器"一步生成）', '长袖衣服、头发扎起', '耐心'],
   safety: [
