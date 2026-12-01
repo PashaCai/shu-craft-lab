@@ -110,14 +110,17 @@ function toWoff2(buffer) {
     [constants.BROTLI_PARAM_QUALITY]: 9
   } });
   const tables = Buffer.concat(directory), header = Buffer.alloc(48);
+  const length = header.length + tables.length + compressed.length;
+  // The Brotli block ends on a four-byte file boundary, even without metadata.
+  const padding = Buffer.alloc((4 - length % 4) % 4);
   header.write('wOF2');
   header.writeUInt32BE(flavor, 4);
-  header.writeUInt32BE(48 + tables.length + compressed.length, 8);
+  header.writeUInt32BE(length + padding.length, 8);
   header.writeUInt16BE(count, 12);
   header.writeUInt32BE(sfntSize, 16);
   header.writeUInt32BE(compressed.length, 20);
   header.writeUInt16BE(1, 24);
-  return Buffer.concat([header, tables, compressed]);
+  return Buffer.concat([header, tables, compressed, padding]);
 }
 
 async function response(url) {
@@ -172,12 +175,17 @@ async function local(text) {
 
 const text = await alphabet();
 let faces;
-try {
-  faces = await google(text);
-  console.log('Google Fonts CSS2 subsets');
-} catch (error) {
-  console.warn(`Google Fonts: ${error.cause?.code || error.message}. Using local Noto Serif SC.`);
+if (process.argv.includes('--offline')) {
   faces = await local(text);
+  console.log('Offline Noto Serif SC subsets');
+} else {
+  try {
+    faces = await google(text);
+    console.log('Google Fonts CSS2 subsets');
+  } catch (error) {
+    console.warn(`Google Fonts: ${error.cause?.code || error.message}. Using local Noto Serif SC.`);
+    faces = await local(text);
+  }
 }
 await mkdir(fonts, { recursive: true });
 for (const face of faces) {

@@ -1,8 +1,10 @@
 # 蜀作 · 髹
 
-一个把线上体验接到线下漆艺工作室的静态教学网站。从首页的漆器堆进入工坊，选胎、配色，按实物流程板走完犀皮漆的十一道工序。成器后可以保存作品图、打印 A4 工艺单，或把作品放进自己的展柜。
+一个把线上体验接到线下漆艺工作室的静态教学网站。从首页的漆器堆进入工坊，选胎、配色，按十二道工序完成一件作品。前 11 道来自实物流程板。抛光后进入第 12 道戗金，可从卷云、回纹、缠枝中选稿，也可以自由刻。用针刀刻线，再用丝绵把金粉揉进刻痕。成器后可以保存作品图、打印 A4 工艺单，或把作品放进自己的展柜。
 
-漆史展台随阅读进度更换器物。「胎与漆」可以在同一只瓶上比较八种胎体。「髹饰」把剖面示意和工作室照片放在一起，展示磨显与雕刻的区别。「去工作室」可对照照片上的编号查看每道工序的实际用时。
+漆史展台随阅读进度更换器物。「胎与漆」可以在同一只瓶上比较八种胎体。「髹饰」展示犀皮与剔犀的剖面，并用三格图说明戗金的刻、擦金胶与上金。「去工作室」可点选实物流程板上的 11 个编号，查看对应工序的实际用时。
+
+戗金时按 `1` 或 `2` 切换针刀和丝绵，`T` 开关转台，`Z` 撤销上一笔，达标后按 `Enter` 成器。换稿会保留刻痕和已上的金，并清空撤销记录。展柜、成品图与工艺单都会显示所选纹样的名称。
 
 ## 本地运行
 
@@ -32,6 +34,7 @@ $nodeExe = 'C:\Program Files\WindowsApps\OpenAI.Codex_26.1120.6357.0_x64__2p2nqs
 | `dist/assets/js/core/` | 共享渲染器、物理、载体、漆面计算和贴图 Worker |
 | `dist/assets/js/ui/` | 工具条、荫房仪表、灯箱、展柜存储、图片导出与工艺单 |
 | `dist/assets/js/data/content.js` | 年代、史料说明、胎材、技法、配方、工序与照片目录 |
+| `dist/assets/js/data/motifs.js` | 三种戗金带饰的折线单元与边线 |
 | `dist/assets/css/`、`img/`、`fonts/` | 屏幕与打印样式、印章和光标、本地字体 |
 | `dist/assets/models/`、`photos/`、`vendor/` | GLB 模型、工作室原图与缩略图、浏览器依赖（均在 `dist/assets/` 下） |
 | `scripts/` | 本地服务器、交付检查、字体子集工具 |
@@ -40,17 +43,17 @@ $nodeExe = 'C:\Program Files\WindowsApps\OpenAI.Codex_26.1120.6357.0_x64__2p2nqs
 
 ## 内容与实物
 
-`dist/assets/js/data/content.js` 由美术与内容负责人维护。漆史和技法资料取自中国非物质文化遗产网、人民日报、新华网及央视新闻的相关报道，逐项出处和原文链接见该文件的 `SOURCES` 及「去工作室」页。照片摄于线下漆艺工作室，犀皮漆的十一道工序取自现场流程板。
+`dist/assets/js/data/content.js` 与纹样单元由美术与内容负责人维护。漆史和技法资料取自中国非物质文化遗产网、人民日报、新华网及央视新闻的相关报道，逐项出处和原文链接见内容文件的 `SOURCES` 及「去工作室」页。照片摄于线下漆艺工作室，前 11 道工序取自现场流程板，戗金是犀皮漆完成后加做的装饰。
 
 ## 重建字体
 
 增改文字后，在仓库根目录运行以下命令。生成器读取内容、入口、路由以及各视图和界面组件的文字，加入 ASCII 与中文标点，生成 Noto Serif SC 的 600、900 两个字重，并更新 `dist/assets/css/fonts.css`。
 
 ```powershell
-& $nodeExe scripts/build-fonts.mjs
+& $nodeExe scripts/build-fonts.mjs --offline
 ```
 
-脚本优先向 Google Fonts CSS2 请求子集。网络不可用时，可从本机的 Noto Serif SC 可变字体制作同样的两个字重。此 Windows 工作站会自动查找字体、Python 和 HarfBuzz；其它环境可用 `NOTO_SERIF_SC`、`FONT_PYTHON`、`HARFBUZZ_SUBSET_LIB` 分别指定字体文件、Python 3 可执行文件及支持固定可变字轴的 HarfBuzz 子集库。字体授权见 [OFL.txt](dist/assets/fonts/OFL.txt)。
+加上 `--offline` 会直接用本机的 Noto Serif SC 可变字体制作两个字重。省略此参数时优先使用 Google Fonts CSS2，网络不可用时转为本机制作。此 Windows 工作站会自动查找字体、Python 和 HarfBuzz。其它环境可用 `NOTO_SERIF_SC`、`FONT_PYTHON`、`HARFBUZZ_SUBSET_LIB` 分别指定字体文件、Python 3 可执行文件及支持固定可变字轴的 HarfBuzz 子集库。字体授权见 [OFL.txt](dist/assets/fonts/OFL.txt)。
 
 ## 重建 Blender 模型
 
@@ -68,4 +71,6 @@ blender --background --factory-startup --python tools/blender/make_models.py -- 
 & $nodeExe scripts/check.mjs
 ```
 
-检查覆盖七个路由的模块依赖与入口、资源路径大小写、GLB 材质槽、胎体、原图与缩略图、字体文件、配方与工序，还会运行跨 UV 缝笔触、色环层序和抛光数值回归。桌面和手机视口的交互验证记录见 [CODEX-NOTES.md](docs/CODEX-NOTES.md)。
+检查覆盖七个路由、资源路径、GLB 材质槽、胎体、照片、字体、配方、十二道工序和流程板的 11 个热点。漆面回归包括跨 UV 缝笔触、色环、抛光、粉线、刻痕、金属反光，以及首页成品贴图的逐字节比对。
+
+预览服务运行时，可用 `& $nodeExe scripts/bench-qiangjin.mjs` 在本机 Chrome 测八种载体，也可在命令末尾加 `yuanbao` 单测元宝。一次 1024 × 1024 元宝测试中，首次过卷云稿为 13.8 ms，常规刻线和快拖的单帧合成最高分别为 0.3 ms、0.6 ms。采样条件和验收记录见 [CODEX-NOTES.md](docs/CODEX-NOTES.md)。

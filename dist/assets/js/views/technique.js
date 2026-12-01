@@ -1,5 +1,7 @@
-import { TECHNIQUES, CHENGDU, PHOTOS, LACQUER_COLORS, RECIPES, SITE } from '../data/content.js';
+import { TECHNIQUES, CHENGDU, PHOTOS, LACQUER_COLORS, RECIPES, SITE, QIANGJIN } from '../data/content.js';
 import { createLightbox, photoButton } from '../ui/lightbox.js';
+
+const studioLink = '<a class="tech-studio-link" href="#studio">去亲手做 →</a>';
 
 function comparison() {
   const board = RECIPES.find(recipe => recipe.id === 'board');
@@ -39,8 +41,32 @@ function comparison() {
         </svg>
       </figure>
     </div>
-    <a class="tech-studio-link" href="#studio">去亲手做 →</a>
+    ${studioLink}
   </section>`;
+}
+
+function qiangjinDiagram(technique) {
+  const colors = ['#81776B', '#6B3A1E', '#D4AE5C'];
+  // The editorial entry supplies the adhesive and verb in its prose.
+  const sizing = technique.text.match(/(擦)进([^，]+?)漆/u);
+  const labels = QIANGJIN.diagramLabels ?? [QIANGJIN.metrics.needle.slice(0, 1),
+    sizing ? sizing[1] + sizing[2] : technique.name, QIANGJIN.metrics.gild];
+  return `<div class="qiangjin-diagram">
+    <div class="diagram-steps">${labels.map((label, i) => `<figure>
+      <svg viewBox="0 0 140 100" aria-hidden="true">
+        <g class="diagram-strata">
+          <rect x="1" y="4" width="138" height="23" fill="#A9322B"/>
+          <path d="M12 21C39 22 53 9 75 11S110 25 128 13" fill="none" stroke="${colors[i]}" stroke-width="2.4" stroke-opacity="1"/>
+          <path d="M1 70H139V95H1Z" fill="#16120F"/>
+          <path d="M1 45H54L70 65 86 45H139V71H1Z" fill="#A9322B"/>
+          ${i === 1 ? '<path d="M54 45L70 65 86 45 70 60Z" fill="#6B3A1E"/>' : ''}
+          ${i === 2 ? '<path d="M54 45L70 65 86 45Z" fill="#D4AE5C"/>' : ''}
+        </g>
+        <path class="diagram-cut" d="${i === 2 ? 'M1 45H139' : 'M1 45H54L70 65 86 45H139'}"/>
+        <path class="diagram-base" d="M1 95H139"/>
+      </svg><figcaption>${label}</figcaption>
+    </figure>`).join('')}</div>
+    ${studioLink}</div>`;
 }
 
 export function mountTechnique(view, signal) {
@@ -60,17 +86,19 @@ export function mountTechnique(view, signal) {
         <p class="tech-body">${technique.text}</p>
         ${technique.quote ? `<blockquote>${technique.quote}<cite>${technique.quoteSource}</cite></blockquote>` : ''}
         ${technique.note ? `<p class="tech-note">${technique.note}</p>` : ''}
-      </div><div class="tech-collage"></div>
+      </div>${technique.diagram === 'qiangjin' ? qiangjinDiagram(technique) : '<div class="tech-collage"></div>'}
     </div>${technique.studio ? comparison() : ''}`;
     const collage = section.querySelector('.tech-collage');
-    const photos = technique.photos.map(id => PHOTOS.find(photo => photo.id === id));
-    const visible = photos.slice(0, 3);
-    collage.dataset.count = visible.length;
-    collage.append(...visible.map(photoButton));
-    collage.addEventListener('click', event => {
-      const button = event.target.closest('[data-photo]');
-      if (button) lightbox.open(photos, button.dataset.photo);
-    }, { signal });
+    if (collage) {
+      const photos = technique.photos.map(id => PHOTOS.find(photo => photo.id === id));
+      const visible = photos.slice(0, 3);
+      collage.dataset.count = visible.length;
+      collage.append(...visible.map(photoButton));
+      collage.addEventListener('click', event => {
+        const button = event.target.closest('[data-photo]');
+        if (button) lightbox.open(photos, button.dataset.photo);
+      }, { signal });
+    }
     page.append(section);
   }
   const chengdu = document.createElement('section');

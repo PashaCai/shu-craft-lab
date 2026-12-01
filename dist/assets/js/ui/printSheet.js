@@ -1,4 +1,5 @@
-import { SITE, STEPS, LACQUER_COLORS, VISIT } from '../data/content.js';
+import { SITE, STEPS, LACQUER_COLORS, VISIT, QIANGJIN } from '../data/content.js';
+import { motifName } from './cabinetStore.js';
 
 const sealUrl = new URL('../../img/seal.svg', import.meta.url);
 const colors = new Map(LACQUER_COLORS.map(color => [color.id, color]));
@@ -18,7 +19,7 @@ function fittedText(ctx, value, x, y, maxWidth) {
   ctx.fillText(chars.join(''), x, y);
 }
 
-export async function saveFinishedImage({ name, recipe, date, image }) {
+export async function saveFinishedImage({ name, recipe, date, motif, image }) {
   const seal = new Image();
   seal.src = sealUrl.href;
   await seal.decode();
@@ -36,7 +37,7 @@ export async function saveFinishedImage({ name, recipe, date, image }) {
   ctx.font = '900 46px ' + serif;
   fittedText(ctx, name, margin + 86, baseline - 40, canvas.width * .65);
   ctx.font = '26px ' + sans;
-  ctx.fillText(recipe.name + '　·　' + date, margin + 86, baseline, canvas.width * .78);
+  ctx.fillText([recipe.name, motifName(motif), date].filter(Boolean).join('　·　'), margin + 86, baseline, canvas.width * .78);
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('成品图生成失败');
   const url = URL.createObjectURL(blob);
@@ -49,7 +50,7 @@ export async function saveFinishedImage({ name, recipe, date, image }) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export async function printProcessSheet({ name, date, carrier, recipe, image }) {
+export async function printProcessSheet({ name, date, carrier, recipe, motif, image }) {
   const sheet = element('article', null, 'process-sheet');
   const head = element('header');
   const seal = new Image(28, 28);
@@ -61,6 +62,12 @@ export async function printProcessSheet({ name, date, carrier, recipe, image }) 
   details.append(element('p', '学生姓名　________________'), element('h2', name),
     element('p', date), element('p', carrier.name + ' · ' + carrier.body),
     element('p', recipe.name + ' · ' + (recipe.shell ? '贴螺钿' : '无螺钿')));
+  const pattern = motifName(motif);
+  if (pattern) {
+    const step = STEPS.find(entry => entry.goal.type === 'qiangjin');
+    const label = QIANGJIN.sheetLabel ?? step.name + QIANGJIN.guideTitle.replace(/稿$/u, '');
+    details.append(element('p', label + '：' + pattern));
+  }
   const chips = element('ol', null, 'sheet-colors');
   [recipe.base, ...recipe.layers].forEach((id, i) => {
     const color = colors.get(id);
@@ -80,6 +87,7 @@ export async function printProcessSheet({ name, date, carrier, recipe, image }) 
   for (const label of ['序号','工序','要点','工作室所需时间','完成']) row.append(element('th', label));
   const steps = table.createTBody();
   for (const step of STEPS) {
+    if (step.extra && !motif) continue; // Works saved before gilding have eleven steps.
     const tr = steps.insertRow();
     for (const value of [String(step.n).padStart(2, '0'), step.name, step.text, step.real]) tr.insertCell().textContent = value;
     tr.insertCell().append(element('span', null, 'sheet-box'));

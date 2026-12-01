@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { checkSurface } from './check-surface.mjs';
+import { mountVisit } from '../dist/assets/js/views/visit.js';
 import { modelFiles } from '../dist/assets/js/core/modelInventory.js';
 import { SITE, HISTORY, MATERIAL, TECHNIQUES, CHENGDU, VISIT, CARRIERS, RECIPES, STEPS, LACQUER_COLORS, PHOTOS } from '../dist/assets/js/data/content.js';
 import { bodyRoughness, sampleBody } from '../dist/assets/js/core/bodyTextures.js';
@@ -102,14 +103,15 @@ for (const file of modules.keys()) if (!file.startsWith('assets/vendor/')) verif
 for (const script of walk(path.join(project,'scripts')).filter(file => file.endsWith('.mjs'))) {
   new vm.SourceTextModule(fs.readFileSync(script, 'utf8'), { identifier: pathToFileURL(script).href });
 }
-for (const name of ['renderer','carriers','bodyTextures','surface','xipi','finishWorker']) {
+for (const name of ['renderer','carriers','bodyTextures','surface','guide','xipi','finishWorker']) {
   assert.ok(modules.has('assets/js/core/' + name + '.js'), 'Missing core module ' + name);
 }
-for (const src of ['main.js','views/studio.js','ui/printSheet.js','ui/crossSection.js','ui/curing.js','ui/dock.js']) {
+for (const src of ['main.js','data/motifs.js','views/studio.js','ui/printSheet.js','ui/crossSection.js','ui/curing.js','ui/dock.js']) {
   assert.ok(modules.has('assets/js/' + src), 'Missing module ' + src);
 }
-for (const [items, expected] of [[SITE.nav,7],[CARRIERS,8],[RECIPES,6],[STEPS,11],
-  [HISTORY,10],[MATERIAL.bodies,8],[TECHNIQUES,7],[PHOTOS,30]]) {
+for (const [items, expected] of [[SITE.nav,7],[CARRIERS,8],[RECIPES,6],[STEPS,12],
+  [HISTORY,10],[MATERIAL.bodies,8],[TECHNIQUES,8],[PHOTOS,30]]) {
+  assert.equal(items.length, expected);
   assert.equal(new Set(items.map(item => item.id)).size, expected);
 }
 // Link the actual browser graph. A misspelled named export is valid syntax,
@@ -138,8 +140,9 @@ for (const recipe of RECIPES) {
 }
 STEPS.forEach((step, index) => {
   assert.equal(step.n, index + 1);
-  resource('index.html', 'assets/img/cursors/' + step.tool + '.svg');
+  for (const tool of step.tools ?? [step.tool]) resource('index.html', 'assets/img/cursors/' + tool + '.svg');
 });
+assert.deepEqual(STEPS.at(-1).tools, ['needle', 'gild']);
 for (const photo of PHOTOS) {
   resource('index.html', 'assets/photos/' + photo.id + '.jpg');
   resource('index.html', 'assets/photos/thumb/' + photo.id + '.jpg');
@@ -149,7 +152,20 @@ for (const technique of TECHNIQUES) {
   for (const id of technique.photos) assert.ok(photoIds.has(id), 'Unknown gallery photo ' + id);
 }
 assert.equal(CHENGDU.items.length, 5);
-assert.equal(VISIT.compare.length, 3);
+assert.equal(VISIT.compare.length, 4);
+// Count the buttons actually emitted by the view, using its normal mount path.
+const figure = { querySelectorAll: () => [], addEventListener() {} };
+const article = { querySelector: () => figure };
+globalThis.document = { createElement: () => article, addEventListener() {} };
+try {
+  mountVisit({ append() {} }, new AbortController().signal);
+  const points = [...article.innerHTML.matchAll(/<button\b[^>]*class="board-point"[^>]*>\s*(\d+)<\/button>/g)];
+  assert.equal(points.length, 11);
+  assert.deepEqual(points.map(match => Number(match[1])), STEPS.filter(step => !step.extra).map(step => step.n));
+  assert.ok(article.innerHTML.includes(VISIT.boardNote));
+} finally {
+  delete globalThis.document;
+}
 for (const body of MATERIAL.bodies) {
   assert.ok(bodyRoughness[body.id] > 0, 'Missing body ' + body.id);
   assert.ok(sampleBody(body.id, .2, .3, .4, []).every(v => Number.isInteger(v) && v >= 0 && v <= 255));
@@ -167,4 +183,4 @@ for (const weight of [600, 900]) {
   }
 }
 checkSurface();
-console.log(`Passed: ${modules.size} browser modules parsed, 7 routes linked, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 photo pairs, local fonts, 8 carriers, 6 recipes, 11 steps and surface regression checks.`);
+console.log(`Passed: ${modules.size} browser modules parsed, 7 routes linked, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 photo pairs, local fonts, 8 carriers, 6 recipes, 12 steps, 11 board hotspots and surface regression checks.`);

@@ -16,11 +16,11 @@ export function mountVisit(view, signal) {
   page.innerHTML = `<div class="visit-board-layout">
     <header class="visit-intro"><h1>${VISIT.title}</h1><p>${VISIT.lead}</p>
       <div class="visit-board-note"><h2>${board.title}</h2>
-        <p>流程板从右往左竖读——这正是网站里 11 道工序的来源。</p>
+        <p>${VISIT.boardNote}</p>
       </div>
     </header>
     <figure class="visit-board"><img src="${photoURL(board.id)}" width="540" height="720" alt="${board.title}，${board.note}">
-      ${STEPS.map((step, i) => {
+      ${STEPS.filter(step => !step.extra).map((step, i) => {
         const [x, y] = positions[i];
         return `<button type="button" class="board-point" style="--x:${x}%;--y:${y}%" data-step="${i}"
           aria-label="第 ${step.n} 道 · ${step.name}" aria-describedby="board-time-${i}" aria-expanded="false">

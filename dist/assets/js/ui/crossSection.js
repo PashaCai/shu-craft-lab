@@ -5,6 +5,7 @@ const bodies = { wood: '#C9A57A', gourd: '#D8C08A', porcelain: '#F2EEE6', jiazhu
 const width = 184;
 const floor = 117;
 const points = Array.from({ length: 93 }, (_, i) => i * 2);
+const grooveCenters = [46, 92, 138];
 
 function band(bottom, top, fill, attributes = '') {
   const edge = points.map(x => `${x},${top(x).toFixed(1)}`);
@@ -31,10 +32,13 @@ export function createCrossSection(carrier, recipe) {
     <use href="#lacquer-strata" opacity=".2"/>
     <use href="#lacquer-strata" clip-path="url(#below-cut)"/>
     <path class="cut-line" fill="none" stroke="var(--paper)" stroke-width=".9" stroke-dasharray="3 2"/>
+    <g class="incisions"></g>
   </svg>`;
   const strata = element.querySelector('#lacquer-strata');
   const clip = element.querySelector('#below-cut rect');
   const cut = element.querySelector('.cut-line');
+  const incisions = element.querySelector('.incisions');
+  let grooveTops = [], previousGrooves = '';
   let last = '';
   let previousCut = '';
   let baseY = floor - 12;
@@ -77,6 +81,7 @@ export function createCrossSection(carrier, recipe) {
         diagram += band(x => profile(x) - before, x => profile(x) - depth, colors[recipe.layers[i]], 'stroke="var(--ink)" stroke-opacity=".38" stroke-width=".4"');
       }
       strata.innerHTML = diagram;
+      grooveTops = grooveCenters.map(x => profile(x) - depth);
     }
     const y = step.n >= 10 ? baseY - 32 * (1.66 - metrics.meanR * 1.66 * .95) : 0;
     const cutKey = y.toFixed(1);
@@ -84,6 +89,19 @@ export function createCrossSection(carrier, recipe) {
       previousCut = cutKey;
       clip.setAttribute('y', cutKey);
       cut.setAttribute('d', y ? `M0 ${cutKey}h${width}` : '');
+    }
+    if (step.goal.type === 'qiangjin') {
+      const fill = .7 * metrics.fill;
+      const grooveKey = [key, cutKey, fill.toFixed(3)].join('|');
+      if (grooveKey !== previousGrooves) {
+        previousGrooves = grooveKey;
+        incisions.innerHTML = grooveCenters.map((x, i) => {
+          const top = Math.max(grooveTops[i], y);
+          const bottom = top + 5;
+          return `<path d="M${x - 3} ${top}h6l-3 5Z" fill="var(--ink)"/>
+            <path d="M${x} ${bottom}l${-3 * fill} ${-5 * fill}h${6 * fill}Z" fill="#D4AE5C"/>`;
+        }).join('');
+      }
     }
   }
   return { element, update };

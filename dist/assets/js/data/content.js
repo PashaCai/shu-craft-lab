@@ -223,11 +223,12 @@ export const QIANGJIN = {
     { id: 'free', name: '自由刻', text: '不用稿，直接在漆面上刻你自己的纹样。' }
   ],
   tools: { needle: '针刀', gild: '丝绵 · 金粉' },
+  lineWidth: '线宽',
   metrics: { needle: '刻线', gild: '上金' },
   remaining: {
-    needle: gap => `再刻 ${gap}% 的线`,
+    needle: gap => `刻线还差 ${gap}%`,
     switch: '刻好了就换丝绵上金',
-    gild: gap => `刻痕里还有 ${gap}% 没上金`
+    gild: gap => `上金还差 ${gap}%`
   }
 };
 
