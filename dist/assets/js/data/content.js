@@ -232,6 +232,17 @@ export const QIANGJIN = {
   }
 };
 
+// —— 动手髹漆：返回与重置 ——
+export const STEP_NAV = {
+  prev: '← 上一道',
+  prevFirst: '← 重新配色',
+  prevFinish: '← 回到上一道',
+  prevTitle: '回到上一道工序继续修改，这一道的改动会清空',
+  reset: '重置本道',
+  resetTitle: '把这一道恢复到刚开始的样子',
+  confirm: '确定吗？再点一次'
+};
+
 export const CURING = {
   title: '送进荫房',
   text: '漆在温暖潮湿中固化。真实工作室里，这一步要等上一到三天。',
