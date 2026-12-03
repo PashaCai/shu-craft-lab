@@ -14,6 +14,7 @@ export const SITE = {
     { id: 'history', label: '漆史', short: '史' },
     { id: 'material', label: '胎与漆', short: '材' },
     { id: 'technique', label: '髹饰', short: '技' },
+    { id: 'restore', label: '文物修复', short: '修' },
     { id: 'studio', label: '动手髹漆', short: '作' },
     { id: 'cabinet', label: '展柜', short: '藏' },
     { id: 'visit', label: '去工作室', short: '行' }
@@ -352,6 +353,174 @@ export const PHOTOS = [
   { id: 'red-cup-texture', title: '朱漆肌理杯', note: '稠漆堆出起伏', tags: ['jili'] },
   { id: 'red-cup-inside', title: '杯内黑漆', note: '', tags: ['jili'] }
 ];
+
+// —— 文物修复 ——
+// 资料：缘德隆客家漆器工作室《机构合作介绍》（修订版）及其提供的项目照片、证书影像；
+// 纪录片《大漆灵粹行》片头片尾信息。photo 字段对应 assets/restore/ 下的文件名（不含扩展名）。
+export const RESTORE = {
+  kicker: '文物修复 · 古建漆面',
+  title: '修旧如旧',
+  lead: '漆不只用来做新的器物，也用来让旧的东西继续留下去。自 1995 年起，成都缘德隆团队陆续参与川渝古建筑的维修与修复——牌匾、宫灯、造像与殿宇构件上的漆面和金饰，要靠髹漆的手艺一点点修回来。',
+  founder: '创始人袁德龙从事大漆制作三十余年，把漆器制作中积累的髹涂技艺用在了古建筑构件上。',
+  heroPhoto: 'sanqing-plaque',
+  heroCaption: '成都青羊宫 · 三清殿牌匾',
+
+  film: {
+    title: '大漆灵粹行',
+    subtitle: '大漆艺术五千年',
+    award: '四川大学摄影展 · 获奖作品',
+    text: '一部关于大漆、匠人与古建修复的纪录短片。镜头跟着缘德隆的匠人，从磨胎、髹涂一直走到古建工地，也记下了他们把手艺交给年轻人的日常。',
+    duration: '8 分 10 秒',
+    made: '影视与传媒学院 2023 级广播电视编导专业 · 2024 年 12 月',
+    crew: [
+      { role: '主创', names: '李星熠　杨荔丹　张佳霓　赵心琦' },
+      { role: '出品人', names: '陈佑松' },
+      { role: '特别鸣谢', names: '袁德龙　四川缘德隆文化传播有限公司' }
+    ],
+    crewNote: '完整演职员表见片尾。',
+    src: './assets/video/daqi-lingcuihang.mp4',
+    poster: './assets/video/poster.jpg',
+    // 预览条：每 5 秒一帧，10 列，每帧 160 × 90
+    scrub: { src: './assets/video/scrub.jpg', every: 5, cols: 10, width: 160, height: 90 },
+    chapters: [
+      { t: 0, name: '片头' },
+      { t: 40, name: '旧时' },
+      { t: 112, name: '工艺' },
+      { t: 246, name: '古建修复' },
+      { t: 335, name: '传承' },
+      { t: 468, name: '片尾' }
+    ]
+  },
+
+  sitesTitle: '三处古建',
+  sites: [
+    { id: 'qingyang', name: '青羊宫', place: '成都', photos: [{ photo: 'sanqing-plaque', caption: '三清殿牌匾' }],
+      text: '团队参与宫殿、牌匾与宫灯等处的漆面修复。工作室保留了三清殿牌匾、宫灯等构件的项目照片。' },
+    { id: 'wenshu', name: '文殊院', place: '成都', photos: [
+        { photo: 'wenshu-hall', caption: '殿内现场：团队成员在造像前配合作业' },
+        { photo: 'wenshu-gilding', caption: '局部细节：修复人员用刷具处理金色饰面' }],
+      text: '袁德龙及团队参与成都文殊院古建筑修复，项目列入工作室的古建修复履历。' },
+    { id: 'wuhou', name: '武侯祠', place: '成都', photos: [{ photo: 'wuhou-plaque', caption: '牌匾修复现场' }],
+      text: '团队参与牌匾修复，现场记录了匠人在匾面施工、处理文字装饰的过程。' }
+  ],
+
+  plaque: {
+    title: '修一块匾',
+    note: '示意互动：把一块旧匾常见的病害与修补步骤简化成五步，不代表某一次真实修复的工序记录。',
+    text: '修旧如旧',
+    steps: [
+      { id: 'dust', name: '除尘', tool: '软毛刷', verb: '轻扫匾面', principle: 'minimal',
+        text: '先用软毛刷扫去浮尘。力道要轻，不能带走原有的漆皮和金箔。' },
+      { id: 'fill', name: '补灰', tool: '刮刀', verb: '把漆灰刮进缺损处', principle: 'harmony',
+        text: '漆皮脱落、露出木胎的地方，用漆灰填平。只补缺的地方，完好的旧漆不动。' },
+      { id: 'lacquer', name: '补漆', tool: '漆刷', verb: '在补过灰的地方髹漆', principle: 'harmony',
+        text: '在补好的灰面上髹漆，颜色和光泽向旧漆面靠拢，而不是把整块匾刷新。' },
+      { id: 'gild', name: '补金', tool: '金箔', verb: '给缺金的字口贴金', principle: 'harmony',
+        text: '字口缺金处打金胶、贴金箔。新金与旧金并存，字重新完整起来。' },
+      { id: 'uv', name: '照一照', tool: '紫外灯', verb: '用紫外灯扫过匾面', principle: 'legible',
+        text: '修复人员常用紫外光检查表面：新补的材料与老漆面在紫外光下表现不同。远看协调，近看可辨。' }
+    ],
+    principlesTitle: '文物修复常说的几条原则（概述）',
+    principles: [
+      { id: 'minimal', name: '最小干预', text: '能不动的不动，只处理确有病害的地方。' },
+      { id: 'harmony', name: '修旧如旧', text: '修补后与原物协调，留下岁月的痕迹，而不是"翻新"。' },
+      { id: 'legible', name: '可以识别', text: '新补的部分近看能分辨，给后来的人留下判断的依据。' },
+      { id: 'record', name: '留下记录', text: '每一步做了什么、用了什么材料，都要记进修复档案。' }
+    ],
+    logTitle: '修复档案',
+    logEmpty: '还没有记录。从「除尘」开始。',
+    done: '这块匾修好了。打开紫外灯，看看哪些地方是新补的。'
+  },
+
+  honorsTitle: '灯下看',
+  honorsLead: '把灯移到墙上，一件件看过去。作品获奖、非遗认定、院校与社区的合作，都挂在这面墙上。',
+  honorsLight: '开灯',
+  honorsDark: '关灯',
+  honorGroups: [
+    { id: 'all', name: '全部' },
+    { id: 'award', name: '作品获奖' },
+    { id: 'heritage', name: '非遗认定' },
+    { id: 'partner', name: '院校与社区' },
+    { id: 'student', name: '学生实践' }
+  ],
+  honors: [
+    { id: 'film', group: 'award', kind: '影像', photo: null, film: true,
+      title: '四川大学摄影展 · 获奖作品', work: '纪录片《大漆灵粹行》',
+      issuer: '影视与传媒学院 2023 级广播电视编导专业摄制', date: '2024 年 12 月',
+      text: '记录缘德隆匠人与古建修复的纪录短片。点开即可观看。' },
+    { id: 'top10', group: 'award', kind: '荣誉证书', photo: 'cert-top10',
+      title: '十佳文创奖', work: '《大漆犀皮工艺》',
+      issuer: '成都市文化广电旅游局', date: '2023 年 3 月',
+      text: '2023「成都文化四季风 · 民俗闹春」文化创意产品展示活动。' },
+    { id: 'popular', group: 'award', kind: '获奖证书', photo: 'cert-popular',
+      title: '网络人气奖', work: '《三星堆青铜面具漆画板》 · 作者 袁德龙',
+      issuer: '成都市文化馆', date: '2023 年',
+      text: '2023 年公共文化服务超市「公共文化创意设计产品交流展示活动」。这件作品另获「十佳 IP 打造奖」。' },
+    { id: 'exhibit', group: 'award', kind: '入展证书', photo: 'cert-exhibit',
+      title: '作品入展', work: '大漆漆画板《山间》 · 作者 袁德龙',
+      issuer: '内蒙古自治区文学艺术界联合会', date: '2024 年 8 月',
+      text: '入选「大河九曲 匠心璀璨——沿黄九省区民间工艺美术精品展」。' },
+    { id: 'inheritor', group: 'heritage', kind: '证书', photo: 'cert-inheritor',
+      title: '区级非遗代表性传承人', work: '袁德龙 · 客家漆器传统制作技艺',
+      issuer: '成都市成华区文化体育和旅游局', date: '',
+      text: '认定袁德龙为成华区非物质文化遗产代表性项目「客家漆器传统制作技艺」的代表性传承人。' },
+    { id: 'project', group: 'heritage', kind: '牌匾', photo: 'plaque-project',
+      title: '区级非物质文化遗产代表性项目', work: '客家漆器传统制作技艺',
+      issuer: '成华区人民政府公布 · 成华区文化体育和旅游局颁发', date: '2023 年 11 月',
+      text: '「客家漆器传统制作技艺」列入成都市成华区非物质文化遗产代表性项目名录。' },
+    { id: 'workshop', group: 'heritage', kind: '牌匾', photo: 'plaque-workshop',
+      title: '成都市成华区非遗工坊', work: '类别：漆器',
+      issuer: '成华区文化体育和旅游局等', date: '2023 年 3 月',
+      text: '传承技艺的场所：工作室的漆器非遗工坊。' },
+    { id: 'community', group: 'partner', kind: '牌匾', photo: 'plaque-community',
+      title: '「非遗在社区」共建伙伴', work: '成都非遗伙伴计划',
+      issuer: '成都市非物质文化遗产保护中心', date: '2026 年 6 月 — 2029 年 6 月',
+      text: '工作室与社区的共建关系，共建期三年。' },
+    { id: 'appointment', group: 'partner', kind: '聘书', photo: 'cert-appointment',
+      title: '社区导师', work: '袁德龙 · 西财天府社区治理学院',
+      issuer: '西南财经大学天府学院', date: '2026 年 6 月 5 日 — 2027 年 6 月 4 日',
+      text: '聘请袁德龙担任西财天府社区治理学院社区导师，聘期一年。' },
+    { id: 'base', group: 'partner', kind: '牌匾', photo: 'plaque-base',
+      title: '实践教学 · 实习就业基地', work: '美术与设计专业',
+      issuer: '成都大学中国-东盟艺术学院美术与设计学院', date: '',
+      text: '对应美术与设计专业的实践教学与实习就业。' },
+    { id: 'practice', group: 'student', kind: '证书样本', photo: 'cert-practice',
+      title: '社会实践证书', work: '「漆韵千年 · 匠造新生——客家漆器非遗进校园」',
+      issuer: '成都市龙潭街道华冠社区居民委员会 · 四川省艺术品产业协会漆器艺术专业委员会', date: '2026 年 6 月',
+      text: '2026 年 6 月 8 日非遗进校园活动中，学生承担组织统筹与志愿服务后获得的证书（样本）。' }
+  ],
+  labelFields: { work: '作品 / 对象', issuer: '颁发', date: '时间' },
+
+  workshop: {
+    title: '缘德隆客家漆器工作室',
+    photo: 'workshop-master', caption: '缘德隆工作室的漆器制作现场',
+    heritage: '「客家漆器传统制作技艺」是成都市成华区区级非物质文化遗产代表性项目，袁德龙为该项目代表性传承人。',
+    text: '工作室自有漆器非遗工坊和漆园。学生可以在漆园观察漆树、认识生漆原料，在工坊学习漆器制作工序；团队保留的古建修复影像，也是院校实训的案例。',
+    coursesTitle: '从一堂体验课到系统研修',
+    courses: [
+      { name: '单日体验', time: '2 – 6 小时', text: '认识工具，体验打磨、推光等工序，可做葫芦手链、车挂或包挂。' },
+      { name: '初级研修', time: '8 周 · 16 课时', text: '擦漆、素髹等基础技法，独立完成 2 – 3 件漆器，如品茗杯、杯垫。' },
+      { name: '进阶研修', time: '16 周', text: '犀皮、螺钿与蛋壳镶嵌、戗金等技法，作品包括瓷胎茶具、戗金漆画板。' },
+      { name: '高级研修', time: '32 周', text: '客家堆填、款彩和磨绘等技法，可制作堆填漆盘、款彩小屏风或漆画板。' }
+    ],
+    courseNote: '三档研修课均按每周 2 次、每次 90 分钟设置。课时与作品示例据缘德隆《大漆技艺研修班》课程资料。',
+    worksTitle: '文创作品',
+    works: [
+      { photo: 'clutch', name: '大漆螺钿手拿包', text: '袁德龙与清华大学美术学院贾玺增共同署名，清华美院-BMW 非遗保护创新基地共创项目。' },
+      { photo: 'bracelet', name: '漆珠银饰手链', text: '漆珠与银饰錾刻结合。' },
+      { photo: 'buttons', name: '蜀锦服饰大漆扣', text: '与蜀锦弥友高定合作制作。' },
+      { photo: 'teaset', name: '茶空间器物', text: '茶壶、茶杯等日用漆器。' }
+    ],
+    campus: [
+      { photo: 'campus-talk', caption: '2026.06.08 · 西南财经大学天府学院进校园活动' },
+      { photo: 'student-gourd', caption: '2026.06.06 · 学生打磨漆艺葫芦' },
+      { photo: 'course-hands', caption: '漆器加工中的手部示范' },
+      { photo: 'course-cup', caption: '课程资料中的漆杯作品' }
+    ],
+    address: '工作室展示点：成都市成华区华翰路 8 号，党群服务中心 2 楼'
+  },
+  sources: '资料与照片：缘德隆客家漆器工作室《机构合作介绍》（修订版）及工作室提供的项目影像、证书影像。纪录片《大漆灵粹行》由影视与传媒学院 2023 级广播电视编导专业摄制。'
+};
 
 // —— 去工作室 ——
 export const VISIT = {
