@@ -1,4 +1,4 @@
-import { SITE, STEPS, LACQUER_COLORS, VISIT, QIANGJIN } from '../data/content.js';
+import { SITE, STEPS, LACQUER_COLORS, VISIT, QIANGJIN, CABINET } from '../data/content.js';
 import { motifName } from './cabinetStore.js';
 
 const sealUrl = new URL('../../img/seal.svg', import.meta.url);
@@ -61,11 +61,10 @@ export async function printProcessSheet({ name, date, carrier, recipe, motif, im
   const details = element('div');
   details.append(element('p', '学生姓名　________________'), element('h2', name),
     element('p', date), element('p', carrier.name + ' · ' + carrier.body),
-    element('p', recipe.name + ' · ' + (recipe.shell ? '贴螺钿' : '无螺钿')));
+    element('p', recipe.name + ' · ' + (recipe.shell ? CABINET.shell : CABINET.noShell)));
   const pattern = motifName(motif);
   if (pattern) {
-    const step = STEPS.find(entry => entry.goal.type === 'qiangjin');
-    const label = QIANGJIN.sheetLabel ?? step.name + QIANGJIN.guideTitle.replace(/稿$/u, '');
+    const label = QIANGJIN.sheetLabel ?? CABINET.label.motif;
     details.append(element('p', label + '：' + pattern));
   }
   const chips = element('ol', null, 'sheet-colors');
@@ -74,7 +73,7 @@ export async function printProcessSheet({ name, date, carrier, recipe, motif, im
     const li = element('li');
     const chip = element('span');
     chip.style.backgroundColor = color.hex;
-    li.append(chip, document.createTextNode(['底漆','第一道','第二道','第三道'][i] + ' · ' + color.name));
+    li.append(chip, document.createTextNode(CABINET.layerNames[i] + ' · ' + color.name));
     chips.append(li);
   });
   details.append(chips);

@@ -2,7 +2,7 @@
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.technique-page, .visit-page, .photo-wall {
+.technique-page, .visit-page {
   width: min(88vw, 1240px); margin-inline: auto; color: var(--ink);
 }
 .technique-page, .visit-page { padding-block: clamp(112px, 14vh, 160px) 132px; }
@@ -76,7 +76,7 @@
 .chengdu-methods p { font-size: 14px; margin: 25px 0 0; }
 .tech-chengdu .chengdu-inheritors { font-size: 13px; color: var(--mute); }
 
-.photo-wall { padding-bottom: 120px; }
+.photo-wall > p { margin: -8px 0 24px; color: var(--ink-2); }
 .wall-filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 28px; }
 .wall-filters button { border: 1px solid var(--line); border-radius: 20px; background: transparent; font-size: 13px; padding: 3px 13px; }
 .wall-filters button[aria-pressed="true"] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
@@ -133,8 +133,8 @@ html:has(.photo-lightbox[open]) { overflow: hidden; }
   background: var(--ink); color: var(--paper); font-size: 12px;
 }
 .board-tooltip b { display: block; font: 600 15px/1.55 var(--serif); }
-.visit-comparison, .visit-lists, .visit-sources { margin-top: clamp(62px, 7vw, 105px); }
-.visit-comparison h2, .visit-lists h2, .visit-sources h2 { font-size: 28px; line-height: 1.45; margin-bottom: 22px; }
+.photo-wall, .visit-comparison, .visit-lists, .visit-sources { margin-top: clamp(62px, 7vw, 105px); }
+.photo-wall h2, .visit-comparison h2, .visit-lists h2, .visit-sources h2 { font-size: 28px; line-height: 1.45; margin-bottom: 22px; }
 .visit-comparison table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
 .visit-comparison :is(td, th) { border-bottom: 1px solid var(--line); padding: 13px 12px 13px 0; }
 .visit-comparison thead th { color: var(--mute); font-size: 13px; font-weight: 400; }
@@ -156,7 +156,7 @@ html:has(.photo-lightbox[open]) { overflow: hidden; }
 .visit-sources a:hover { color: var(--zhu); text-decoration-color: currentColor; }
 .visit-sources p { color: var(--mute); margin-top: 22px; }
 @media (max-width: 760px) {
-  .technique-page, .visit-page { padding-block: 88px 108px; }
+  .technique-page, .visit-page { padding-block: calc(88px + var(--section-bar, 0px)) 108px; }
   .tech-layout, .tech-compare, .visit-board-layout, .visit-lists { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .tech-layout > *, .tech-entry:nth-of-type(even) .tech-layout > *,
   .tech-compare > *, .visit-board-layout > * { grid-column: 1; grid-row: auto; }

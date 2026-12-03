@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { checkSurface, checkCheckpoints } from './check-surface.mjs';
-import { mountVisit } from '../dist/assets/js/views/visit.js';
+import { visitBoard } from '../dist/assets/js/views/visit.js';
+import { pages, resolveRoute } from '../dist/assets/js/core/routes.js';
 import { modelFiles } from '../dist/assets/js/core/modelInventory.js';
 import { SITE, HISTORY, MATERIAL, TECHNIQUES, CHENGDU, VISIT, CARRIERS, RECIPES, STEPS, LACQUER_COLORS, PHOTOS, RESTORE } from '../dist/assets/js/data/content.js';
 import { bodyRoughness, sampleBody } from '../dist/assets/js/core/bodyTextures.js';
@@ -34,6 +35,14 @@ const imports = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/scr
 const modules = new Map();
 const visited = new Set();
 let references = 0;
+let navigationLinks = 0;
+const pageRoutes = new Set(pages.map(page => page.route));
+const sectionRoutes = new Set(SITE.nav.map(section => '#' + section.id));
+function checkLink(from, hash) {
+  assert.ok(pageRoutes.has(hash) || sectionRoutes.has(hash), `Unresolved navigation link in ${from}: ${hash}`);
+  assert.ok(pageRoutes.has(resolveRoute(hash).route), hash);
+  navigationLinks++;
+}
 
 function resource(from, ref, { module = false, dir = false } = {}) {
   if (!ref || ref.startsWith('#') || ref.startsWith('data:')) return;
@@ -59,6 +68,11 @@ for (const ref of Object.values(imports)) resource('index.html', ref, { dir: ref
 for (const file of files) {
   if (!/\.(?:js|mjs|css|html)$/.test(file)) continue;
   const source = read(file);
+  if (!file.startsWith('assets/vendor/') && /\.(?:m?js|html)$/.test(file)) {
+    // SVG <use> fragments refer to symbols within the document, not site pages.
+    for (const [,hash] of source.matchAll(/<a\b[^>]*?\bhref\s*=\s*["'](#[^"'$]*)["']/gi)) checkLink(file, hash);
+    for (const [,hash] of source.matchAll(/\.href\s*=\s*["'](#[\w/-]+)["']/g)) checkLink(file, hash);
+  }
   if (/\.m?js$/.test(file)) {
     modules.set(file, new vm.SourceTextModule(source, { identifier: file }));
   } else if (file.endsWith('.css')) {
@@ -109,20 +123,39 @@ for (const name of ['renderer','carriers','bodyTextures','surface','guide','xipi
 for (const src of ['main.js','data/motifs.js','views/studio.js','ui/printSheet.js','ui/crossSection.js','ui/curing.js','ui/dock.js']) {
   assert.ok(modules.has('assets/js/' + src), 'Missing module ' + src);
 }
-for (const [items, expected] of [[SITE.nav,8],[CARRIERS,8],[RECIPES,6],[STEPS,12],
+for (const [items, expected] of [[SITE.nav,4],[pages,10],[CARRIERS,8],[RECIPES,6],[STEPS,12],
   [HISTORY,10],[MATERIAL.bodies,8],[TECHNIQUES,8],[PHOTOS,30]]) {
   assert.equal(items.length, expected);
   assert.equal(new Set(items.map(item => item.id)).size, expected);
 }
 // Link the actual browser graph. A misspelled named export is valid syntax,
 // but otherwise prevents the whole view from mounting at runtime.
-const routeImports = SITE.nav.map(({ id }) => {
+assert.equal(pageRoutes.size, 10);
+assert.deepEqual([...pageRoutes], ['#home', '#learn/history', '#learn/material', '#learn/technique',
+  '#make/studio', '#make/cabinet', '#workshop/about', '#workshop/restore', '#workshop/honors', '#workshop/visit']);
+for (const page of pages) assert.equal(resolveRoute(page.route), page);
+assert.deepEqual(Object.keys(SITE.legacyRoutes).sort(), ['cabinet','history','material','restore','studio','technique','visit']);
+for (const [old, route] of Object.entries(SITE.legacyRoutes)) {
+  assert.ok(pageRoutes.has('#' + route), `Missing legacy route target #${route}`);
+  assert.equal(resolveRoute('#' + old).route, '#' + route);
+}
+for (const section of SITE.nav.filter(item => item.pages)) {
+  const hash = '#' + section.id;
+  checkLink('SITE.nav', hash);
+  assert.equal(resolveRoute(hash).id, section.pages[0].id);
+  assert.equal(resolveRoute(hash, () => 'home').id, section.pages[0].id);
+  for (const child of section.pages) assert.equal(resolveRoute(hash, () => child.id).id, child.id);
+}
+assert.equal(resolveRoute('#missing').route, '#home');
+for (const link of SITE.heroLinks) checkLink('SITE.heroLinks', link.href);
+const routeImports = pages.map(({ id }) => {
   const file = './views/' + id + '.js';
   assert.ok(read('assets/js/main.js').includes("import('" + file + "')"), 'Unregistered route ' + id);
   return 'import { mount' + id[0].toUpperCase() + id.slice(1) + " } from '" + file + "'";
 });
 const routeEntry = new vm.SourceTextModule(routeImports.join('\n'), { identifier: 'assets/js/route-check.js' });
 await routeEntry.link((request, parent) => modules.get(resource(parent.identifier, request, { module: true })));
+await modules.get('assets/js/main.js').link((request, parent) => modules.get(resource(parent.identifier, request, { module: true })));
 
 const colorIds = new Set(LACQUER_COLORS.map(color => color.id));
 const namedMaterials = { bow: ['lacquer'], earcup: ['inner','outer'], fragment: ['core','paint'], yuanbao: ['lacquer'] };
@@ -162,19 +195,11 @@ for (const technique of TECHNIQUES) {
 }
 assert.equal(CHENGDU.items.length, 5);
 assert.equal(VISIT.compare.length, 4);
-// Count the buttons actually emitted by the view, using its normal mount path.
-const figure = { querySelectorAll: () => [], addEventListener() {} };
-const article = { querySelector: () => figure };
-globalThis.document = { createElement: () => article, addEventListener() {} };
-try {
-  mountVisit({ append() {} }, new AbortController().signal);
-  const points = [...article.innerHTML.matchAll(/<button\b[^>]*class="board-point"[^>]*>\s*(\d+)<\/button>/g)];
-  assert.equal(points.length, 11);
-  assert.deepEqual(points.map(match => Number(match[1])), STEPS.filter(step => !step.extra).map(step => step.n));
-  assert.ok(article.innerHTML.includes(VISIT.boardNote));
-} finally {
-  delete globalThis.document;
-}
+const board = visitBoard();
+const points = [...board.matchAll(/<button\b[^>]*class="board-point"[^>]*>\s*(\d+)<\/button>/g)];
+assert.equal(points.length, 11);
+assert.deepEqual(points.map(match => Number(match[1])), STEPS.filter(step => !step.extra).map(step => step.n));
+assert.ok(board.includes(VISIT.boardNote));
 for (const body of MATERIAL.bodies) {
   assert.ok(bodyRoughness[body.id] > 0, 'Missing body ' + body.id);
   assert.ok(sampleBody(body.id, .2, .3, .4, []).every(v => Number.isInteger(v) && v >= 0 && v <= 255));
@@ -195,4 +220,4 @@ checkSurface();
 const surfaceModule = modules.get('assets/js/core/surface.js');
 await surfaceModule.evaluate();
 checkCheckpoints(surfaceModule.namespace.LacquerSurface, modules.get(path.posix.normalize(imports.three)).namespace);
-console.log(`Passed: ${modules.size} browser modules parsed, ${routeImports.length} routes linked, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 studio photo pairs, ${restorePhotos.size} restoration photo pairs, film, poster, preview sprite, local fonts, 8 carriers, 6 recipes, 12 steps, 11 board hotspots, surface and checkpoint regression checks.`);
+console.log(`Passed: ${SITE.nav.length} sections, ${routeImports.length} routes linked, ${Object.keys(SITE.legacyRoutes).length} legacy redirects, ${navigationLinks} internal link checks, ${modules.size} browser modules parsed, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 studio photo pairs, ${restorePhotos.size} restoration photo pairs, film, poster, preview sprite, local fonts, 8 carriers, 6 recipes, 12 steps, 11 board hotspots, surface and checkpoint regression checks.`);

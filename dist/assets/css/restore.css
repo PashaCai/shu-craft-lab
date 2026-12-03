@@ -7,11 +7,6 @@
 /* The floating nav would sit over the film's controls; it returns on pause. */
 body[data-route="restore"] .site-nav { transition: opacity 500ms var(--ease), translate 500ms var(--ease); }
 body.restore-cinema .site-nav { opacity: 0; translate: 0 12px; pointer-events: none; }
-body[data-route="restore"] .masthead::before {
-  content: ""; position: absolute; z-index: -1; inset: -24px calc(50% - 50vw) -10px;
-  background: var(--paper); pointer-events: none;
-}
-body.restore-dark-header .masthead::before { background: var(--ink); }
 .restore-dark-header .brand { color: var(--paper); }
 .restore-dark-header .brand small { color: var(--paper-2); }
 .restore-dark-header .header-actions button { background: var(--ink-2); color: var(--paper); }
@@ -51,7 +46,8 @@ body.restore-dark-header .masthead::before { background: var(--ink); }
   transition: transform 200ms ease-out, opacity 600ms ease-out;
 }
 .restore-glint.glint-visible::after { opacity: .95; transition: transform 200ms ease-out, opacity 200ms ease; }
-.restore-sites, .restore-workshop { padding-top: clamp(62px, 7vw, 110px); }
+.restore-sites { padding-top: clamp(62px, 7vw, 110px); }
+.restore-workshop { padding-top: clamp(104px, 13vh, 148px); }
 .restore-sites { padding-bottom: clamp(55px, 6vw, 90px); border-bottom: 1px solid var(--line); }
 .restore-signs {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -93,7 +89,7 @@ body.restore-dark-header .masthead::before { background: var(--ink); }
 .restore-site-panel > p { margin: 0; align-self: center; }
 .restore-site-photos { display: flex; align-items: start; gap: 16px; }
 .restore-site-photos figure { flex: 1; max-width: 520px; }
-.restore-workshop h3 { font: 600 clamp(25px, 2.4vw, 34px)/1.4 var(--serif); }
+.restore-workshop h2 { font: 600 clamp(25px, 2.4vw, 34px)/1.4 var(--serif); }
 .restore-workshop-intro {
   margin-top: 32px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   align-items: center; gap: clamp(24px, 5vw, 82px);
@@ -127,7 +123,8 @@ body.restore-dark-header .masthead::before { background: var(--ink); }
 .restore-address a:hover { color: var(--zhu); }
 .restore-sources { margin-top: 20px; max-width: 74em; }
 @media (max-width: 760px) {
-  .restore-hero { grid-template-columns: 68px minmax(0, 1fr); padding-block: 84px 48px; gap: 24px 16px; }
+  .restore-hero { grid-template-columns: 68px minmax(0, 1fr); padding-block: calc(84px + var(--section-bar, 0px)) 48px; gap: 24px 16px; }
+  .restore-workshop { padding-top: calc(84px + var(--section-bar, 0px)); }
   .restore-hero header { display: contents; }
   .restore-kicker { grid-column: 1 / -1; margin: 0; font-size: 12px; }
   .restore-hero h1 { margin: 0; font-size: 64px; }
