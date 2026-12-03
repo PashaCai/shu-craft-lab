@@ -9,16 +9,39 @@ export const SITE = {
   heroLead: '从一只葫芦、一颗木珠开始，在屏幕上走完犀皮漆的十一道工序，再用戗金刻上自己的纹样；然后带着你的工艺单，去工作室亲手做一次。',
   heroCta: '开始做一件漆器',
   heroHint: '点空白处丢进一件漆器 · 拖动它们 · 甩出画面即可拿走',
+  // 首页主按钮之外的两条次级入口
+  heroLinks: [
+    { href: '#learn/history', label: '先认识漆' },
+    { href: '#workshop/about', label: '看看工作室' }
+  ],
+  // 一级栏目（底部导航）→ 二级页面（栏目条）。路由写作 #栏目/页面，如 #learn/history。
+  // 顺序即阅读顺序：识漆（先弄懂）→ 动手（线上做一件）→ 工作室（线下去看）。
   nav: [
-    { id: 'home', label: '漆器堆', short: '序' },
-    { id: 'history', label: '漆史', short: '史' },
-    { id: 'material', label: '胎与漆', short: '材' },
-    { id: 'technique', label: '髹饰', short: '技' },
-    { id: 'restore', label: '文物修复', short: '修' },
-    { id: 'studio', label: '动手髹漆', short: '作' },
-    { id: 'cabinet', label: '展柜', short: '藏' },
-    { id: 'visit', label: '去工作室', short: '行' }
-  ]
+    { id: 'home', label: '漆器堆' },
+    { id: 'learn', label: '识漆', pages: [
+      { id: 'history', label: '漆史' },
+      { id: 'material', label: '胎与漆' },
+      { id: 'technique', label: '髹饰' }
+    ] },
+    { id: 'make', label: '动手', pages: [
+      { id: 'studio', label: '髹漆工坊' },
+      { id: 'cabinet', label: '我的展柜' }
+    ] },
+    { id: 'workshop', label: '工作室', pages: [
+      { id: 'about', label: '缘德隆' },
+      { id: 'restore', label: '文物修复' },
+      { id: 'honors', label: '荣誉墙' },
+      { id: 'visit', label: '去工作室' }
+    ] }
+  ],
+  // 旧链接（#history、#studio、#visit……）继续可用，跳到新位置
+  legacyRoutes: {
+    history: 'learn/history', material: 'learn/material', technique: 'learn/technique',
+    studio: 'make/studio', cabinet: 'make/cabinet',
+    restore: 'workshop/restore', visit: 'workshop/visit'
+  },
+  nextLabel: '下一篇',
+  cabinetLink: '去展柜看看 →'
 };
 
 // —— 漆史 ——  model 字段对应 3D 模型 id（见 DESIGN-BRIEF 模型清单）
@@ -256,6 +279,21 @@ export const FINISH = {
   title: '成器',
   text: '十二道工序，在屏幕上只用了几分钟；在工作室里，它要几周。把这件作品存进展柜，再带着工艺单去亲手做一次。',
   actions: { save: '存入展柜', image: '保存成品图', sheet: '打印工艺单', again: '再做一件' }
+};
+
+// —— 动手 · 我的展柜 ——
+export const CABINET = {
+  empty: '展柜还空着',
+  emptyLink: '去做第一件 →',
+  pickHint: '点一件，把它拿下来看',
+  holdHint: '拖动转一转 · 滚轮或双指放大 · 双击回正 · Esc 放回',
+  putBack: '放回展架',
+  remove: '移出展柜',
+  label: { carrier: '胎', recipe: '配色', motif: '戗金纹样', process: '工序', date: '成器' },
+  process: '犀皮漆十一道 · 戗金一道',
+  layerNames: ['底漆', '第一道', '第二道', '第三道'],
+  shell: '贴螺钿',
+  noShell: '无螺钿'
 };
 
 // —— 髹饰 ——  photos 字段对应 assets/photos/ 下的文件名（不含扩展名）
@@ -528,6 +566,8 @@ export const RESTORE = {
 export const VISIT = {
   title: '然后，去工作室',
   lead: '屏幕上的十二道工序，帮你先弄懂"为什么"。真正的漆，要用手去摸、用时间去等。',
+  photosTitle: '工作室实物',
+  photosLead: '在工作室里拍下的成品、色板与半成品，可以按技法筛选。',
   boardNote: '流程板从右往左竖读——这正是网站里前 11 道工序的来源。第 12 道戗金，是犀皮漆做成之后再加的一道装饰。',
   compare: [
     { k: '一道漆的荫干', online: '两秒动画', offline: '一到三天' },
