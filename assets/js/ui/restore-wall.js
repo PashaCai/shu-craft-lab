@@ -8,7 +8,7 @@ export function mountRestoreWall(section, signal, playFromWall) {
   section.setAttribute('aria-labelledby', 'restore-wall-title');
   section.innerHTML = `<div class="restore-wall-inner">
     <header class="restore-wall-heading">
-      <h2 id="restore-wall-title">${RESTORE.honorsTitle}</h2>
+      <h1 id="restore-wall-title">${RESTORE.honorsTitle}</h1>
       <button class="restore-wall-switch" type="button"></button>
       <p>${RESTORE.honorsLead}</p>
     </header>

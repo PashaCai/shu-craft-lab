@@ -1,5 +1,6 @@
 import { PHOTOS, SOURCES, STEPS, VISIT } from '../data/content.js';
 import { photoURL } from '../ui/lightbox.js';
+import { mountPhotoWall } from '../ui/photoWall.js';
 
 // The final step occupies the entire left-hand group of seven finished samples.
 const positions = [
@@ -8,12 +9,9 @@ const positions = [
   [34, (24.4 + 65.4) / 2]
 ];
 
-export function mountVisit(view, signal) {
-  const page = document.createElement('article');
+export function visitBoard() {
   const board = PHOTOS.find(photo => photo.id === 'process-board');
-  const list = items => items.map(item => `<li>${item}</li>`).join('');
-  page.className = 'visit-page route-enter';
-  page.innerHTML = `<div class="visit-board-layout">
+  return `<div class="visit-board-layout">
     <header class="visit-intro"><h1>${VISIT.title}</h1><p>${VISIT.lead}</p>
       <div class="visit-board-note"><h2>${board.title}</h2>
         <p>${VISIT.boardNote}</p>
@@ -28,7 +26,15 @@ export function mountVisit(view, signal) {
           style="--x:${x}%;--y:${y}%"><b>${step.name}</b>${step.real}</span>`;
       }).join('')}
     </figure>
-  </div>
+  </div>`;
+}
+
+export function mountVisit(view, signal) {
+  const page = document.createElement('article');
+  const list = items => items.map(item => `<li>${item}</li>`).join('');
+  page.className = 'visit-page route-enter';
+  page.innerHTML = `${visitBoard()}
+  <section class="photo-wall" aria-labelledby="visit-photos-title"></section>
   <section class="visit-comparison"><h2>线上与线下</h2>
     <table><thead><tr><th scope="col">工序</th><th scope="col">线上</th><th scope="col">线下</th></tr></thead>
     <tbody>${VISIT.compare.map(row => `<tr><th scope="row">${row.k}</th><td>${row.online}</td><td>${row.offline}</td></tr>`).join('')}</tbody></table>
@@ -39,6 +45,7 @@ export function mountVisit(view, signal) {
     `<li><a href="${source.url}" target="_blank" rel="noopener noreferrer">${source.title}</a></li>`).join('')}</ul>
     <p>照片摄于线下漆艺工作室</p>
   </footer>`;
+  mountPhotoWall(page.querySelector('.photo-wall'), signal);
   const figure = page.querySelector('.visit-board');
   const points = [...figure.querySelectorAll('.board-point')];
   const tips = [...figure.querySelectorAll('.board-tooltip')];

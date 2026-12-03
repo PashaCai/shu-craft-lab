@@ -1,141 +1,211 @@
-import { CARRIERS, FINISH } from '../data/content.js';
+import { CABINET, CARRIERS, FINISH, LACQUER_COLORS, STEP_NAV } from '../data/content.js';
 import { CabinetStage } from '../core/cabinetStage.js';
+import { getPage } from '../core/routes.js';
 import { motifName, readCabinet, removeFromCabinet } from '../ui/cabinetStore.js';
 import { printProcessSheet, saveFinishedImage } from '../ui/printSheet.js';
-import { mountPhotoWall } from '../ui/photoWall.js';
 
 export function mountCabinet(host, signal) {
-  const cabinet = document.createElement('div');
+  const cabinet = document.createElement('section');
   cabinet.className = 'cabinet route-enter';
-  cabinet.innerHTML = `<header class="cabinet-head"><h1>展柜</h1>
-    <div class="cabinet-tabs" aria-label="展柜分类">
-      <button type="button" data-tab="mine">我的漆器</button>
-      <button type="button" data-tab="photos">工作室实物</button>
-    </div></header><section class="cabinet-content"></section>`;
+  cabinet.innerHTML = `<div class="cabinet-room" data-mode="shelves">
+    <div class="cabinet-stage"></div><div class="shelf-labels"></div>
+    <header class="cabinet-head"><h1>${getPage('cabinet').label}</h1><p>${CABINET.pickHint}</p></header>
+    <div class="cabinet-empty" hidden><h2>${CABINET.empty}</h2><a href="#make/studio">${CABINET.emptyLink}</a></div>
+    <svg class="cabinet-leader" aria-hidden="true"><line/></svg>
+    <p class="cabinet-hold-hint">${CABINET.holdHint}</p>
+    <aside class="cabinet-details" aria-labelledby="cabinet-work-title" inert>
+      <div class="cabinet-details-head">
+        <img src="./assets/img/seal.svg" alt="" width="25" height="25">
+        <h2 id="cabinet-work-title"></h2>
+        <button class="return-shelves" type="button">${CABINET.putBack}</button>
+        <p class="cabinet-date">${CABINET.label.date} · <time></time></p>
+      </div>
+      <dl>
+        <div><dt>${CABINET.label.carrier}</dt><dd class="cabinet-carrier"></dd></div>
+        <div><dt>${CABINET.label.recipe}</dt><dd><span class="cabinet-recipe"></span>
+          <ul class="cabinet-colors"></ul><span class="cabinet-shell"></span></dd></div>
+        <div class="cabinet-motif"><dt>${CABINET.label.motif}</dt><dd></dd></div>
+        <div><dt>${CABINET.label.process}</dt><dd>${CABINET.process}</dd></div>
+      </dl>
+      <div class="cabinet-actions">
+        <button type="button" data-action="image">${FINISH.actions.image}</button>
+        <button type="button" data-action="sheet">${FINISH.actions.sheet}</button>
+        <button type="button" data-action="remove">${CABINET.remove}</button>
+      </div>
+    </aside>
+    <div class="cabinet-pager" hidden><button type="button" data-page="-1">‹</button><span></span><button type="button" data-page="1">›</button></div>
+    <p class="cabinet-status" role="status"></p>
+  </div>`;
   host.append(cabinet);
-  const panel = cabinet.querySelector('.cabinet-content');
-  const tabs = cabinet.querySelector('.cabinet-tabs');
-  let tabEvents, stage, page = 0;
+  document.body.classList.add('cabinet-dark');
+  const room = cabinet.querySelector('.cabinet-room');
+  const empty = room.querySelector('.cabinet-empty');
+  const details = room.querySelector('.cabinet-details');
+  const leader = room.querySelector('.cabinet-leader line');
+  const holdHint = room.querySelector('.cabinet-hold-hint');
+  const pager = room.querySelector('.cabinet-pager');
+  const status = room.querySelector('.cabinet-status');
+  const labels = room.querySelector('.shelf-labels');
+  const remove = details.querySelector('[data-action="remove"]');
+  const mobile = matchMedia('(max-width: 760px)');
+  let stage, selected, projection, records = [], page = 0, confirmTimer = 0, disposed = false;
 
-  function switchTab(which) {
-    tabEvents?.abort();
-    tabEvents = new AbortController();
-    stage?.dispose();
-    stage = null;
-    panel.replaceChildren();
-    cabinet.dataset.tab = which;
-    document.body.classList.toggle('cabinet-dark', which === 'mine');
-    for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.tab === which);
-    if (which === 'photos') mountPhotoWall(panel, tabEvents.signal);
-    else displayCabinet(tabEvents.signal);
+  function cancelConfirm() {
+    clearTimeout(confirmTimer);
+    confirmTimer = 0;
+    remove.classList.remove('confirming');
+    remove.textContent = CABINET.remove;
   }
 
-  function displayCabinet(tabSignal) {
-    panel.innerHTML = `<div class="cabinet-room">
-      <div class="cabinet-display"><div class="cabinet-stage"></div><div class="shelf-labels"></div></div>
-      <div class="cabinet-aside"><div class="cabinet-empty" hidden><h2>展柜还空着</h2><a href="#studio">去做第一件 →</a></div>
-        <div class="cabinet-details" hidden><button class="return-shelves" type="button">‹ 返回展架</button>
-          <h2></h2><p class="cabinet-recipe"></p><time></time>
-          <div class="cabinet-actions"><button data-action="image">${FINISH.actions.image}</button>
-          <button data-action="sheet">${FINISH.actions.sheet}</button><button data-action="remove">移出展柜</button></div>
-        </div><p class="cabinet-status" role="status"></p></div>
-      <div class="cabinet-pager" hidden><button data-page="-1" aria-label="上一组作品">‹</button><span></span><button data-page="1" aria-label="下一组作品">›</button></div>
-    </div>`;
-    const room = panel.firstElementChild;
-    const empty = room.querySelector('.cabinet-empty');
-    const details = room.querySelector('.cabinet-details');
-    const status = room.querySelector('.cabinet-status');
-    const labels = room.querySelector('.shelf-labels');
-    const pager = room.querySelector('.cabinet-pager');
-    const canvasHost = room.querySelector('.cabinet-stage');
-    let records = [], selected;
-    try { stage = new CabinetStage(canvasHost, labels, inspect); }
-    catch { status.textContent = '当前浏览器无法使用 WebGL 2。'; }
+  function inspect(item) {
+    cancelConfirm();
+    selected = item;
+    projection = null;
+    const { name, carrier, recipe, date, motif } = item.record;
+    const body = CARRIERS.find(entry => entry.id === carrier);
+    details.querySelector('h2').textContent = name;
+    const time = details.querySelector('time');
+    time.dateTime = time.textContent = date;
+    details.querySelector('.cabinet-carrier').textContent = [body.name, body.body].join(' · ');
+    details.querySelector('.cabinet-recipe').textContent = recipe.name;
+    const swatches = [recipe.base, ...recipe.layers].map((id, index) => {
+      const color = LACQUER_COLORS.find(entry => entry.id === id);
+      const swatch = document.createElement('li');
+      const chip = document.createElement('i');
+      chip.style.backgroundColor = color.hex;
+      swatch.append(chip, `${CABINET.layerNames[index]} · ${color.name}`);
+      return swatch;
+    });
+    details.querySelector('.cabinet-colors').replaceChildren(...swatches);
+    details.querySelector('.cabinet-shell').textContent = recipe.shell ? CABINET.shell : CABINET.noShell;
+    const pattern = motifName(motif);
+    details.querySelector('.cabinet-motif').hidden = !pattern;
+    details.querySelector('.cabinet-motif dd').textContent = pattern || '';
+    details.scrollTop = 0;
+    details.inert = false;
+    holdHint.classList.remove('used');
+    room.dataset.mode = 'inspect';
+    pager.hidden = true;
+  }
 
-    function refresh() {
-      try { records = readCabinet(); }
-      catch { status.textContent = '无法读取本地展柜。'; return; }
-      page = Math.max(0, Math.min(page, Math.ceil(records.length / 9) - 1));
-      selected = null;
-      details.hidden = true;
-      empty.hidden = records.length > 0;
-      room.dataset.mode = records.length ? 'shelves' : 'empty';
-      labels.hidden = false;
-      pager.hidden = records.length <= 9;
-      pager.querySelector('span').textContent = (page + 1) + ' / ' + Math.ceil(records.length / 9);
-      pager.firstElementChild.disabled = page === 0;
-      pager.lastElementChild.disabled = 9 * (page + 1) >= records.length;
-      if (stage) {
-        status.textContent = '';
-        void stage.display(records.slice(page * 9, page * 9 + 9), status);
-      }
+  function putBack() {
+    selected = null;
+    cancelConfirm();
+    details.inert = true;
+    room.dataset.mode = 'returning';
+  }
+
+  function project(point) {
+    projection = point;
+    const { x, y, bottom } = point;
+    // Both rects include the slide and route-enter transforms, so the line stays attached.
+    const box = details.getBoundingClientRect();
+    const area = room.getBoundingClientRect();
+    leader.setAttribute('x1', x);
+    leader.setAttribute('y1', y);
+    leader.setAttribute('x2', box.left - area.left);
+    leader.setAttribute('y2', box.top - area.top + (mobile.matches ? 0 : Math.min(92, box.height * .25)));
+    holdHint.style.setProperty('--work-x', x + 'px');
+    holdHint.style.setProperty('--work-bottom', bottom + 'px');
+  }
+
+  function realignLeader() {
+    if (selected && projection) project(projection);
+  }
+  details.addEventListener('transitionend', realignLeader);
+  const cardSize = new ResizeObserver(realignLeader);
+  cardSize.observe(details);
+
+  function report(error) {
+    status.textContent = error.message;
+  }
+
+  try {
+    stage = new CabinetStage(room.querySelector('.cabinet-stage'), labels, {
+      onSelect: inspect, onReturn: putBack, onProject: project,
+      onRest() {
+        room.dataset.mode = 'shelves';
+        pager.hidden = records.length <= 9;
+      },
+      onInteract() { holdHint.classList.add('used'); },
+      onLoadError: report
+    });
+  } catch (error) { report(error); }
+
+  async function refresh(focusWork = false) {
+    try { records = readCabinet(); }
+    catch (error) { report(error); return; }
+    const pages = Math.ceil(records.length / 9);
+    page = Math.max(0, Math.min(page, pages - 1));
+    const firstIndex = page * 9;
+    putBack();
+    empty.hidden = records.length > 0;
+    room.dataset.mode = records.length ? 'shelves' : 'empty';
+    pager.hidden = pages <= 1;
+    pager.querySelector('span').textContent = `${page + 1} / ${pages}`;
+    for (const button of pager.querySelectorAll('button')) {
+      const next = page + Number(button.dataset.page);
+      button.disabled = next < 0 || next >= pages;
+      button.setAttribute('aria-label', `${next + 1} / ${pages}`);
     }
-    function inspect(item) {
-      selected = item;
-      const { name, recipe, date, motif } = item.record;
-      room.dataset.mode = 'inspect';
-      details.querySelector('h2').textContent = name;
-      details.querySelector('.cabinet-recipe').textContent = [recipe.name, motifName(motif)].filter(Boolean).join(' · ');
-      details.querySelector('time').textContent = date;
-      details.hidden = false;
-      pager.hidden = true;
-      stage.select(item);
-      stage.view.canvas.tabIndex = 0;
-      stage.view.canvas.setAttribute('aria-label', '转动作品，可用方向键');
-      details.querySelector('button').focus({ preventScroll: true });
+    if (stage) {
+      status.textContent = '';
+      await stage.display(records.slice(firstIndex, firstIndex + 9));
     }
-    function back() {
-      const label = selected.label;
-      selected = null;
-      room.dataset.mode = 'shelves';
-      details.hidden = true;
-      stage.select(null);
-      stage.view.canvas.removeAttribute('tabindex');
-      stage.view.canvas.removeAttribute('aria-label');
-      pager.hidden = records.length <= 9;
-      label.focus({ preventScroll: true });
+    if (focusWork && !signal.aborted && !selected) {
+      (empty.hidden ? labels.querySelector('button') : empty.querySelector('a'))?.focus({ preventScroll: true });
     }
-    room.querySelector('.return-shelves').addEventListener('click', back);
-    room.querySelector('.cabinet-actions').addEventListener('click', async event => {
-      const action = event.target.dataset.action;
-      if (!action || !selected) return;
-      const { record } = selected;
-      try {
-        if (action === 'remove') {
-          removeFromCabinet(record.id);
-          refresh();
-          (empty.hidden ? tabs.firstElementChild : empty.querySelector('a')).focus({ preventScroll: true });
+  }
+
+  details.querySelector('.return-shelves').addEventListener('click', () => stage.select(null));
+  details.querySelector('.cabinet-actions').addEventListener('click', async event => {
+    const button = event.target.closest('[data-action]');
+    if (!button || !selected) return;
+    const { record } = selected;
+    const { action } = button.dataset;
+    try {
+      if (action === 'remove') {
+        if (!confirmTimer) {
+          button.textContent = STEP_NAV.confirm;
+          button.classList.add('confirming');
+          confirmTimer = setTimeout(cancelConfirm, 3000);
           return;
         }
-        event.target.disabled = true;
-        const work = { ...record, carrier: CARRIERS.find(c => c.id === record.carrier), image: stage.capture(action === 'image' ? 2048 : 1200) };
+        cancelConfirm();
+        removeFromCabinet(record.id);
+        await refresh(true);
+      } else {
+        cancelConfirm();
+        button.disabled = true;
+        const work = { ...record, carrier: CARRIERS.find(c => c.id === record.carrier),
+          image: stage.capture(action === 'image' ? 2048 : 1200) };
         if (action === 'image') await saveFinishedImage(work);
         else await printProcessSheet(work);
-      } catch {
-        status.textContent = '操作未完成，请重试。';
-      } finally { event.target.disabled = false; }
-    });
-    pager.addEventListener('click', event => {
-      if (!event.target.dataset.page) return;
-      page += Number(event.target.dataset.page);
-      refresh();
-    });
-    window.addEventListener('storage', e => {
-      if (e.key === null || e.key === 'shuzuo.cabinet.v1') refresh();
-    }, { signal: tabSignal });
-    refresh();
-  }
-
-  tabs.addEventListener('click', event => {
-    const which = event.target.dataset.tab;
-    if (which && which !== cabinet.dataset.tab) switchTab(which);
+      }
+    } catch (error) { report(error); }
+    finally { button.disabled = false; }
   });
-  switchTab('mine');
-  let disposed = false;
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && confirmTimer && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelConfirm();
+    }
+  }, { signal, capture: true });
+  pager.addEventListener('click', event => {
+    const button = event.target.closest('[data-page]');
+    if (button) { page += Number(button.dataset.page); void refresh(true); }
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === null || event.key === 'shuzuo.cabinet.v1') void refresh();
+  }, { signal });
+  void refresh();
+
   function dispose() {
     if (disposed) return;
     disposed = true;
-    tabEvents.abort();
+    clearTimeout(confirmTimer);
+    cardSize.disconnect();
     stage?.dispose();
     document.body.classList.remove('cabinet-dark');
     cabinet.remove();

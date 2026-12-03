@@ -1,4 +1,4 @@
-import { PHOTOS } from '../data/content.js';
+import { PHOTOS, VISIT } from '../data/content.js';
 import { createLightbox, photoButton } from './lightbox.js';
 
 const filters = [
@@ -7,12 +7,10 @@ const filters = [
   ['gourd', '葫芦'], ['tiles', '色板'], ['process', '流程']
 ];
 
-export function mountPhotoWall(host, signal) {
-  const lightbox = createLightbox(signal);
-  const section = document.createElement('section');
-  section.className = 'photo-wall';
-  section.setAttribute('aria-label', '工作室实物');
-  section.innerHTML = `<div class="wall-filters" role="group" aria-label="筛选工作室实物">
+export function mountPhotoWall(section, signal) {
+  const lightbox = createLightbox(signal, { label: VISIT.photosTitle });
+  section.innerHTML = `<h2 id="visit-photos-title">${VISIT.photosTitle}</h2><p>${VISIT.photosLead}</p>
+    <div class="wall-filters" role="group" aria-labelledby="visit-photos-title">
       ${filters.map(([id, label]) => `<button type="button" data-tag="${id}">${label}</button>`).join('')}
     </div><div class="wall-masonry"></div>`;
   const chips = section.querySelector('.wall-filters');
@@ -38,9 +36,4 @@ export function mountPhotoWall(host, signal) {
     if (button) lightbox.open(collection, button.dataset.photo);
   }, { signal });
   filter('all');
-  host.append(section);
-  return () => {
-    lightbox.dispose();
-    section.remove();
-  };
 }

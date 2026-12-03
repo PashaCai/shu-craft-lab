@@ -13,7 +13,9 @@ export function mountHome(host, signal) {
   const page = document.createElement('section');
   page.className = 'pile-page route-enter';
   page.innerHTML = `<div class="pile-stage"></div>
-    <div class="pile-copy"><h1></h1><p>${SITE.heroLead}</p><a href="#studio">${SITE.heroCta} →</a></div>
+    <div class="pile-copy"><h1></h1><p>${SITE.heroLead}</p><a href="#make/studio">${SITE.heroCta} →</a>
+      <div class="pile-links">${SITE.heroLinks.map(link => `<a href="${link.href}">${link.label}</a>`).join('')}</div>
+    </div>
     <p class="pile-hint">${SITE.heroHint}</p><output class="pile-label" aria-live="off"></output>
     <div class="pile-tools" role="group" aria-label="漆器堆">
       <button type="button" data-pile="reset">再来一堆</button><button type="button" data-pile="scatter">散开</button>

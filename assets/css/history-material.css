@@ -170,19 +170,19 @@
 .lacquer-range input { width: min(65%, 260px); accent-color: var(--zhu); }
 .lacquer-range output { min-width: 3.2em; color: var(--mute); font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
-  .history-page { display: block; width: 100%; --band: clamp(245px, 41svh, 360px); }
+  .history-page { display: block; width: 100%; --band: calc(clamp(245px, 41svh, 360px) + var(--section-bar)); }
   .history-stage { z-index: 2; height: var(--band); background: var(--paper); border-bottom: 1px solid var(--line); }
-  .history-stage h1 { top: 74px; left: 6vw; font-size: 27px; }
-  .history-stage-canvas { inset: 92px 0 0; }
+  .history-stage h1 { top: calc(74px + var(--section-bar)); left: 6vw; font-size: 27px; }
+  .history-stage-canvas { inset: calc(92px + var(--section-bar)) 0 0; }
   .history-column { padding-inline: 6vw; }
-  .history-timeline { position: fixed; inset: 74px 6vw auto 25vw; z-index: 3; height: 34px; margin: 0; }
+  .history-timeline { position: fixed; inset: calc(74px + var(--section-bar)) 6vw auto 25vw; z-index: 3; height: 34px; margin: 0; }
   .history-timeline button { width: 9%; }
   .history-entry { min-height: calc(100svh - var(--band)); padding: 45px 0 70px; display: block; align-content: center; }
   .history-entry h2 { font-size: 24px; }
   .history-entry-text .history-place { margin-bottom: 18px; }
   .history-era { font-size: 39px; }
   .history-entry blockquote { width: max-content; height: 9em; max-width: 100%; margin: 32px 0 0 auto; font-size: 28px; }
-  .material-page { padding-top: 102px; padding-bottom: 100px; }
+  .material-page { padding-top: calc(102px + var(--section-bar)); padding-bottom: 100px; }
   .material-intro, .material-curing { grid-template-columns: 1fr; gap: 28px; }
   .material-intro { padding: 0 0 34px; }
   .material-intro table { margin-top: 25px; }

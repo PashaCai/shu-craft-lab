@@ -1,4 +1,4 @@
-import { CARRIERS, FINISH, LACQUER_COLORS, QIANGJIN, STEPS, STEP_NAV } from '../data/content.js';
+import { CARRIERS, FINISH, LACQUER_COLORS, QIANGJIN, SITE, STEPS, STEP_NAV } from '../data/content.js';
 import { MOTIF_ASPECT, motifCell } from '../data/motifs.js';
 import { StudioStage } from '../core/studioStage.js';
 import { LacquerSurface } from '../core/surface.js';
@@ -356,7 +356,7 @@ export function mountStudio(container, signal) {
       try {
         if (action === 'save') {
           saveToCabinet(work, surface);
-          status.innerHTML = seal + '<span>已存入展柜</span>';
+          status.innerHTML = seal + `<span>已存入展柜</span><a href="#make/cabinet">${SITE.cabinetLink}</a>`;
           save.disabled = true;
         } else {
           const image = stage.capture(2048);

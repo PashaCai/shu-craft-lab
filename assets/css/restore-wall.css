@@ -1,5 +1,7 @@
+body[data-route="honors"] { background: var(--ink); color: var(--paper); }
 .restore-wall {
   padding: clamp(64px, 7vw, 108px) var(--gutter);
+  padding-top: calc(clamp(104px, 13vh, 148px) + var(--section-bar, 0px));
   background: var(--ink);
   color: var(--paper);
 }
@@ -8,7 +10,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
   align-items: center; gap: 14px 22px;
 }
-.restore-wall-heading h2 { font: 900 clamp(42px, 5vw, 72px)/1.18 var(--serif); }
+.restore-wall-heading h1 { font: 900 clamp(42px, 5vw, 72px)/1.18 var(--serif); }
 .restore-wall-heading p { grid-column: 1 / -1; max-width: 44em; color: var(--paper-2); margin: 0; text-wrap: pretty; }
 .restore-wall-switch {
   display: inline-flex; align-items: center; gap: 10px; padding: 8px 15px;

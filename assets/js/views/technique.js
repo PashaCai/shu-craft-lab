@@ -1,7 +1,8 @@
-import { TECHNIQUES, CHENGDU, PHOTOS, LACQUER_COLORS, RECIPES, SITE, QIANGJIN } from '../data/content.js';
+import { TECHNIQUES, CHENGDU, PHOTOS, LACQUER_COLORS, RECIPES, QIANGJIN } from '../data/content.js';
+import { getPage } from '../core/routes.js';
 import { createLightbox, photoButton } from '../ui/lightbox.js';
 
-const studioLink = '<a class="tech-studio-link" href="#studio">去亲手做 →</a>';
+const studioLink = '<a class="tech-studio-link" href="#make/studio">去亲手做 →</a>';
 
 function comparison() {
   const board = RECIPES.find(recipe => recipe.id === 'board');
@@ -75,7 +76,7 @@ export function mountTechnique(view, signal) {
   const lightbox = createLightbox(signal);
   const heading = document.createElement('h1');
   heading.className = 'editorial-sr';
-  heading.textContent = SITE.nav.find(item => item.id === 'technique').label;
+  heading.textContent = getPage('technique').label;
   page.append(heading);
   for (const technique of TECHNIQUES) {
     const section = document.createElement('section');
