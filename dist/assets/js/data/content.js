@@ -238,7 +238,9 @@ export const STEP_NAV = {
   prevFirst: '← 重新配色',
   prevFinish: '← 回到上一道',
   prevTitle: '回到上一道工序继续修改，这一道的改动会清空',
+  prevShort: '←',
   reset: '重置本道',
+  resetShort: '重置',
   resetTitle: '把这一道恢复到刚开始的样子',
   confirm: '确定吗？再点一次'
 };

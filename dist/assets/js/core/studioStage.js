@@ -106,20 +106,13 @@ export class StudioStage {
     const generation = ++this.generation;
     this.stopGesture();
     this.finishFlight();
-    this.view.disableDepth();
+    this.unfinish();
     this.removeCarriers();
     this.phase = 'loading';
     this.turning = false;
     this.tool = null;
     this.orbitHeld = false;
     this.hoverId = null;
-    this.view.key.intensity = 2.0;
-    this.scene.environmentIntensity = .5;
-    this.scene.background.copy(paper);
-    this.spot?.target.removeFromParent();
-    this.spot?.removeFromParent();
-    this.spot?.dispose();
-    this.spot = null;
     this.pedestal.visible = false;
     this.bench.visible = true;
     this.bench.material.opacity = 1;
@@ -553,6 +546,11 @@ export class StudioStage {
   }
 
   finish() {
+    this.workPose = {
+      zoom: this.zoom, theta: this.theta, elevation: this.elevation,
+      turning: this.turning, tool: this.tool,
+      carrierAngle: this.selected.root.rotation.y, pedestalAngle: this.pedestal.rotation.y
+    };
     this.setTool(null);
     this.phase = 'finished';
     this.zoom = 1;
@@ -566,6 +564,30 @@ export class StudioStage {
     this.scene.add(this.spot, this.spot.target);
     this.view.enableDepth(this.camera.position.distanceTo(this.aim));
   }
+
+  unfinish() {
+    if (this.phase !== 'finished') return;
+    const pose = this.workPose;
+    this.phase = 'work';
+    this.spot.target.removeFromParent();
+    this.spot.removeFromParent();
+    this.spot.dispose();
+    this.spot = null;
+    this.view.disableDepth();
+    this.scene.background.copy(paper);
+    this.view.key.intensity = 2.0;
+    this.scene.environmentIntensity = .5;
+    this.zoom = pose.zoom;
+    this.theta = pose.theta;
+    this.elevation = pose.elevation;
+    this.turning = pose.turning;
+    this.selected.root.rotation.y = pose.carrierAngle;
+    this.pedestal.rotation.y = pose.pedestalAngle;
+    this.setTool(pose.tool);
+    this.orbit();
+    this.workPose = null;
+  }
+
   capture(width = 2048) {
     // Export has its own uninterrupted frame, independent of the live sidebars.
     const { eye, aim } = this.workFrame(true);

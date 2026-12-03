@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
-import { checkSurface } from './check-surface.mjs';
+import { checkSurface, checkCheckpoints } from './check-surface.mjs';
 import { mountVisit } from '../dist/assets/js/views/visit.js';
 import { modelFiles } from '../dist/assets/js/core/modelInventory.js';
 import { SITE, HISTORY, MATERIAL, TECHNIQUES, CHENGDU, VISIT, CARRIERS, RECIPES, STEPS, LACQUER_COLORS, PHOTOS } from '../dist/assets/js/data/content.js';
@@ -183,4 +183,7 @@ for (const weight of [600, 900]) {
   }
 }
 checkSurface();
-console.log(`Passed: ${modules.size} browser modules parsed, 7 routes linked, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 photo pairs, local fonts, 8 carriers, 6 recipes, 12 steps, 11 board hotspots and surface regression checks.`);
+const surfaceModule = modules.get('assets/js/core/surface.js');
+await surfaceModule.evaluate();
+checkCheckpoints(surfaceModule.namespace.LacquerSurface, modules.get(path.posix.normalize(imports.three)).namespace);
+console.log(`Passed: ${modules.size} browser modules parsed, 7 routes linked, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 photo pairs, local fonts, 8 carriers, 6 recipes, 12 steps, 11 board hotspots, surface and checkpoint regression checks.`);

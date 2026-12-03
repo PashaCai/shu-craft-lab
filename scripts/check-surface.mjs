@@ -3,7 +3,81 @@ import { createHash } from 'node:crypto';
 import { composeTexel, depthAtPlane, palette, writeTexel } from '../dist/assets/js/core/xipi.js';
 import { finishAtlas } from '../dist/assets/js/core/finishWorker.js';
 import { rasterize, SpatialHash } from '../dist/assets/js/core/surfaceMap.js';
-import { RECIPES } from '../dist/assets/js/data/content.js';
+import { CARRIERS, RECIPES, STEPS } from '../dist/assets/js/data/content.js';
+
+export function checkCheckpoints(LacquerSurface, THREE) {
+  const geometry = new THREE.PlaneGeometry(8, 5).rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geometry);
+  const tile = CARRIERS.find(carrier => carrier.id === 'tile');
+  const surface = new LacquerSurface(mesh, tile, RECIPES[0], { width: 96, height: 64 });
+  surface.seed = 42;
+
+  function snapshot() {
+    return {
+      state: structuredClone(surface.state), sums: { ...surface.sums },
+      maps: structuredClone(surface.maps), metrics: surface.metrics(),
+      count: surface.count, revealed: surface.revealed, burned: surface.burned,
+      seed: surface.seed, guideId: surface.guideId, serial: surface.serial,
+      guideDist: surface.guideDist?.slice()
+    };
+  }
+  for (const step of STEPS) {
+    surface.setStep(step);
+    const cp = surface.checkpoint();
+    const baseline = snapshot();
+    assert.equal(surface.hasChanges(cp), false);
+    for (const [key, copy] of Object.entries(cp.channels)) {
+      const values = surface.state[key];
+      assert.equal(copy === null, values.every(value => value === 0), step.id + ' compact ' + key);
+    }
+    if (step.extra) {
+      surface.setGuide('yun');
+      surface.setGuide('hui', { edited: true });
+      assert.ok(surface.hasChanges(cp), 'Changing the guide alone counts as an edit');
+      surface.setGuide('yun', { edited: true });
+      assert.ok(surface.hasChanges(cp), 'Switching back also counts as an edit');
+    }
+    surface.demo(.9);
+    surface.flush(Infinity);
+    assert.ok(surface.hasChanges(cp) && surface.canUndo, step.id + ' demonstration modifies surface');
+    surface.restore(cp);
+    surface.setTool(step.tool);
+    assert.deepEqual(snapshot(), baseline, step.id + ' exact state, maps, metrics and distances');
+    assert.ok(!surface.canUndo && !surface.stroke && !surface.demoState && !surface.pending);
+
+    // The same new stroke serial must still record each texel after rollback.
+    if (step.n === 1) {
+      surface.demo(1);
+      assert.ok(surface.undo());
+      surface.flush(Infinity);
+      assert.deepEqual(surface.state, baseline.state, 'Replayed stroke can be undone');
+      surface.restore(cp);
+    }
+    if (step.extra) surface.setGuide('yun');
+    surface.demo(1);
+    surface.flush(Infinity);
+    if (step.cure) surface.cure(1);
+  }
+
+  // Preserve already rubbed chalk separately from the distance to the design.
+  surface.setGuide('hui', { edited: true });
+  const i = surface.map.valid.find(i => surface.state.guide[i] > .1);
+  assert.ok(i !== undefined);
+  surface.put('guide', i, .03125);
+  surface.mark(i);
+  surface.flush(Infinity);
+  const cp = surface.checkpoint('finish');
+  assert.deepEqual(Object.keys(cp.channels), ['guide']);
+  const baseline = snapshot();
+  surface.setGuide(null);
+  surface.flush(Infinity);
+  surface.restore(cp);
+  assert.deepEqual(snapshot(), baseline, 'Finish return keeps gold and partially rubbed chalk');
+
+  surface.dispose();
+  mesh.material.dispose();
+  geometry.dispose();
+}
 
 function checkOriginalSteps(colors) {
   const steps = ['sand1','seal','putty','sand2','base','shell','c0','c1','c2','R','P'];

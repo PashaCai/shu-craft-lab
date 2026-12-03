@@ -1,4 +1,4 @@
-import { FINISH, QIANGJIN, STEPS } from '../data/content.js';
+import { FINISH, QIANGJIN, STEPS, STEP_NAV } from '../data/content.js';
 
 const toolNames = {
   'sandpaper-coarse': '粗砂纸', 'sandpaper-wet': '水砂纸', brush: '漆刷',
@@ -19,12 +19,14 @@ export function createDock(step, brush, actions) {
     <label class="brush-range"><span>笔触大小</span><input type="range" min="0" max="100" value="${Math.round(brush * 100)}"></label>
     <button type="button" class="turn" aria-pressed="false" title="转台 (T)">转台 ⟳</button>
     <button type="button" class="undo" title="撤销 (Z)">撤销</button>
+    <button type="button" class="reset-step" title="${STEP_NAV.resetTitle}" aria-label="${STEP_NAV.reset}"><span class="label-full">${STEP_NAV.reset}</span><span class="label-short" aria-hidden="true">${STEP_NAV.resetShort}</span></button>
     <button type="button" class="demo">示范一下</button>
     ${step.tools ? '<div class="tool-metric"><span class="tool-metric-label"></span>' : ''}
     <div class="goal" role="progressbar" aria-valuemin="0" aria-valuemax="100">
       <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle class="goal-ink" cx="20" cy="20" r="17" pathLength="100"/></svg>
       <span class="goal-value"></span>
     </div>${step.tools ? '</div>' : ''}
+    <button type="button" class="prev-step" title="${STEP_NAV.prevTitle}" aria-label="${step.n === 1 ? STEP_NAV.prevFirst : STEP_NAV.prev}"><span class="label-full">${step.n === 1 ? STEP_NAV.prevFirst : STEP_NAV.prev}</span><span class="label-short" aria-hidden="true">${STEP_NAV.prevShort}</span></button>
     <button type="button" class="studio-primary next-step" disabled>${step.n === STEPS.length ? FINISH.title + ' →' : '下一道 →'}</button>
     <span class="goal-remaining"></span>`;
   const turn = dock.querySelector('.turn');
@@ -46,10 +48,39 @@ export function createDock(step, brush, actions) {
   demo.onclick = actions.demo;
   next.onclick = actions.next;
   slider.oninput = () => actions.brush(Number(slider.value) / 100);
+  const prev = dock.querySelector('.prev-step');
+  const reset = dock.querySelector('.reset-step');
+  // Throwing away a step's work takes a second click within three seconds.
+  let changed = false, confirming = null, timer = 0;
+  function cancelConfirm() {
+    clearTimeout(timer);
+    if (!confirming) return;
+    confirming.button.innerHTML = confirming.html;
+    confirming.button.classList.remove('confirming');
+    confirming = null;
+  }
+  function guarded(button, run) {
+    button.onclick = () => {
+      if (!changed) { cancelConfirm(); return run(); }
+      if (confirming?.button === button) { cancelConfirm(); return run(); }
+      cancelConfirm();
+      confirming = { button, html: button.innerHTML };
+      button.textContent = STEP_NAV.confirm;
+      button.classList.add('confirming');
+      timer = setTimeout(cancelConfirm, 3000);
+    };
+  }
+  guarded(prev, actions.prev);
+  guarded(reset, actions.reset);
   let previous = '';
   return {
     element: dock,
-    update(metrics, { tool, turning, locked, demonstrating, canUndo }) {
+    cancelConfirm,
+    update(metrics, { tool, turning, locked, demonstrating, canUndo, changed: dirty = false }) {
+      changed = dirty;
+      if (locked || (!changed && confirming)) cancelConfirm();
+      prev.disabled = locked;
+      reset.disabled = locked || !changed;
       const { value, progress, done, burn } = metrics;
       const percent = Math.min(100, Math.floor(progress * 100));
       const count = step.goal.type === 'count';

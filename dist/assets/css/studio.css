@@ -277,6 +277,10 @@
 .goal-value { font-size: 10px; }
 .goal-remaining { color: var(--mute); font-size: 12px; position: absolute; bottom: calc(100% + 5px); right: 12px; }
 .tool-dock :focus-visible, .finish-actions :focus-visible, .cross-section :focus-visible { outline-color: var(--paper); }
+.tool-dock .prev-step { border: 1px solid var(--mute); min-height: 34px; }
+.tool-dock .label-short { display: none; }
+.tool-dock button.confirming, .tool-dock button.confirming:hover:enabled { background: var(--zhu); color: var(--paper); border-color: var(--zhu); }
+.finish-actions [data-action="prev"] { border: 1px solid var(--mute); }
 
 .curing { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; cursor: pointer; background: color-mix(in srgb, var(--paper-2) 25%, transparent); }
 .curing-mist, .curing-mist::before, .curing-mist::after {
@@ -386,6 +390,9 @@
   .brush-range { padding-left: 8px; }
   .tool-dock button { padding: 6px; }
   .tool-dock .next-step { min-height: 32px; padding-inline: 14px; }
+  .tool-dock .prev-step { min-height: 32px; padding-inline: 11px; }
+  .tool-dock .label-full { display: none; }
+  .tool-dock .label-short { display: inline; }
   .goal { width: 28px; height: 28px; }
   .goal-remaining { right: 5px; bottom: calc(100% + 3px); font-size: 10px; }
   .curing-instruments { top: auto; bottom: 12vh; right: 6vw; width: 185px; padding: 12px; }
@@ -431,9 +438,11 @@
   .studio[data-step="qiangjin"] .tool-dock {
     position: relative; inset: auto; transform: none; grid-area: 5 / 1 / 6 / -1;
     justify-self: center; margin-top: 22px; display: grid; align-items: center;
-    grid-template: "tools tools tools brush brush" auto "turn undo demo metric next" auto / auto auto 1fr auto auto;
+    grid-template: "tools tools tools tools brush brush brush" auto "turn undo reset demo metric prev next" auto / auto auto auto 1fr auto auto auto;
     gap: 2px 4px;
   }
+  .tool-switch ~ .reset-step { grid-area: reset; }
+  .tool-switch ~ .prev-step { grid-area: prev; }
   .tool-switch { grid-area: tools; justify-self: start; }
   .tool-switch button { padding: 4px 5px; }
   .tool-switch img { width: 18px; height: 18px; }
