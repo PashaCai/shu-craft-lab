@@ -13,6 +13,16 @@ const stepField = {
   polish: 'P'
 };
 const mapKeys = ['color', 'orm', 'extra', 'heightMap'];
+const checkpointScalars = ['count', 'revealed', 'burned', 'seed', 'guideId', 'serial'];
+function strokeChannels(step) {
+  const key = stepField[step.id] || step.id;
+  if (step.goal.type === 'qiangjin') return decorationFields;
+  if (key === 'putty') return ['putty', 'grain', 'wet'];
+  if (key === 'shell') return ['H', 'shell', 'hue', 'wet'];
+  if (step.tool === 'sandpaper-wet') return [key, 'wet', 'waterTime'];
+  if (step.tool === 'brush') return [key, 'wet'];
+  return [key];
+}
 function texture(data, w, h, wrap) {
   const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
@@ -125,7 +135,7 @@ export class LacquerSurface {
     s.porcelain = carrier.bodyMat === 'porcelain';
     s.body = new Uint8Array(size * 3);
     s.detail = new Uint8Array(size);
-    this.sums = Object.fromEntries(fields.map(key => [key, 0]));
+    this.sums = Object.fromEntries([...fields, ...decorationFields].map(key => [key, 0]));
     this.maps = Object.fromEntries(mapKeys.map(key => [key, new Uint8Array(size * 4)]));
     this.packed = mapKeys.map(key => new Uint32Array(this.maps[key].buffer));
     this.sample = texelResult();
@@ -199,24 +209,24 @@ export class LacquerSurface {
       map[dst] = map[src];
     }
   }
-  setStep(step) {
+  setStep(step, { resume = false } = {}) {
     this.endStroke();
+    if (!resume) {
+      this.clearWet();
+      this.startTime = performance.now();
+    }
     this.step = step;
     this.tool = step.tool;
     this.channel = stepField[step.id] || step.id;
     this.undoStroke = null;
     this.demoState = null;
-    this.state.wet.fill(0);
-    this.sums.wet = 0;
     this.uniforms.studioStep.value = step.n;
     this.uniforms.studioMoisture.value = 1;
-    this.startTime = performance.now();
     this.material.bumpScale = this.map.extent * (step.n >= 6 ? .006 : .0025);
     if (step.goal.type === 'qiangjin' && !this.guideDist) {
       const size = this.map.A.length;
       for (const key of decorationFields) {
         this.state[key] = new Float32Array(size);
-        this.sums[key] = 0;
       }
       this.guideDist = new Float32Array(size).fill(Infinity);
       this.band = projectBand(this.map, this.carrier.id);
@@ -227,15 +237,18 @@ export class LacquerSurface {
     this.endStroke();
     this.tool = tool;
   }
-  setGuide(id) {
+  updateGuideDistances(id) {
+    if (id && id !== 'free') motifDistances(this.band, id, this.guideDist);
+    else this.guideDist.fill(Infinity);
+  }
+  setGuide(id, { edited = false } = {}) {
     this.endStroke();
     this.undoStroke = null;
     this.demoState = null;
+    if (edited && id !== this.guideId) this.serial++;
     this.guideId = id;
     if (!this.band) return;
-    const printed = id && id !== 'free';
-    if (printed) motifDistances(this.band, id, this.guideDist);
-    else this.guideDist.fill(Infinity);
+    this.updateGuideDistances(id);
     const { P } = this.map, { ids } = this.band;
     const chalkWidth = this.maxRadius * .028;
     for (let k = 0; k < ids.length; k++) {
@@ -253,17 +266,54 @@ export class LacquerSurface {
   }
   beginStroke() {
     if (this.stroke || !this.step) return;
-    const key = this.channel;
-    let channels = [key];
-    if (this.step.tool === 'brush') channels = [key, 'wet'];
-    if (this.step.tool === 'sandpaper-wet') channels = [key, 'wet', 'waterTime'];
-    if (key === 'putty') channels = ['putty', 'grain', 'wet'];
-    if (key === 'shell') channels = ['H', 'shell', 'hue', 'wet'];
-    if (this.step.goal.type === 'qiangjin') channels = decorationFields;
-    this.stroke = new Stroke(channels, this.count, this.seed);
+    this.stroke = new Stroke(strokeChannels(this.step), this.count, this.seed);
     this.serial++;
     this.lastPoint = null;
     this.lastStamp = null;
+  }
+  checkpoint(phase) {
+    const keys = phase === 'finish' ? ['guide'] : new Set([...strokeChannels(this.step), 'wet', 'waterTime']);
+    const cp = { channels: {}, sums: { ...this.sums } };
+    const { valid } = this.map;
+    for (const key of keys) {
+      const channel = this.state[key];
+      let copy = null;
+      // Store only valid UV samples, allocating at the first non-zero value.
+      for (let k = 0; k < valid.length; k++) {
+        const value = channel[valid[k]];
+        if (value !== 0) {
+          if (!copy) copy = new Float32Array(valid.length);
+          copy[k] = value;
+        }
+      }
+      cp.channels[key] = copy;
+    }
+    for (const key of checkpointScalars) cp[key] = this[key];
+    return cp;
+  }
+  hasChanges(cp) {
+    return this.serial !== cp.serial;
+  }
+  restore(cp) {
+    this.endStroke();
+    const { valid } = this.map;
+    for (const [key, copy] of Object.entries(cp.channels)) {
+      const channel = this.state[key];
+      for (let k = 0; k < valid.length; k++) {
+        const i = valid[k], value = copy ? copy[k] : 0;
+        if (channel[i] === value) continue;
+        channel[i] = value;
+        this.mark(i);
+      }
+    }
+    this.sums = { ...cp.sums };
+    const guideChanged = cp.guideId !== this.guideId;
+    for (const key of checkpointScalars) this[key] = cp[key];
+    // A replay may reuse a stroke serial that marked this texel before rewind.
+    this.saved.fill(0);
+    this.undoStroke = this.demoState = null;
+    if (guideChanged) this.updateGuideDistances(this.guideId);
+    this.flush(Infinity);
   }
   remember(i) {
     if (this.saved[i] === this.serial) return;
@@ -460,12 +510,21 @@ export class LacquerSurface {
     this.undoStroke = null;
     return true;
   }
+  clearWet() {
+    if (!this.sums.wet) return;
+    this.state.wet.fill(0);
+    this.sums.wet = 0;
+    // A previous step can become active again. Erase its packed moisture
+    // tags too, including their UV gutters, so dried areas stay dry on return.
+    const heights = this.maps.heightMap;
+    for (let i = 2; i < heights.length; i += 4) heights[i] = 0;
+    this.heightTex.clearUpdateRanges();
+    this.heightTex.userData.fullUpload = true;
+    this.heightTex.needsUpdate = true;
+  }
   cure(t) {
     this.uniforms.studioMoisture.value = 1 - clamp(t);
-    if (t >= 1) {
-      this.state.wet.fill(0);
-      this.sums.wet = 0;
-    }
+    if (t >= 1) this.clearWet();
   }
   metrics() {
     const total = this.map.totalArea,

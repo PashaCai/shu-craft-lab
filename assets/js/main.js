@@ -1,10 +1,11 @@
-import { SITE } from './data/content.js';
+import { SITE, RESTORE } from './data/content.js';
 
 const routes = {
   home: () => import('./views/home.js').then(m => m.mountHome),
   history: () => import('./views/history.js').then(m => m.mountHistory),
   material: () => import('./views/material.js').then(m => m.mountMaterial),
   technique: () => import('./views/technique.js').then(m => m.mountTechnique),
+  restore: () => import('./views/restore.js').then(m => m.mountRestore),
   studio: () => import('./views/studio.js').then(m => m.mountStudio),
   cabinet: () => import('./views/cabinet.js').then(m => m.mountCabinet),
   visit: () => import('./views/visit.js').then(m => m.mountVisit)
@@ -36,6 +37,7 @@ function showGuide() {
     history: '向下阅读漆史，展台会随年代更换器物。也可点时间轴跳转。',
     material: '在「漆不挑胎」中选一种胎，拖动「髹漆」滑杆看朱漆覆盖瓶身。',
     technique: '点照片看大图，左右方向键换图，Esc 关闭。',
+    restore: RESTORE.plaque.steps.map(step => step.verb).join(' → ') + '\n' + RESTORE.honorsLead,
     cabinet: '点展架上的作品查看和转动。切换到「工作室实物」可按技法筛选照片。',
     visit: '点按或悬停在流程板的编号上，查看工序与工作室所需时间。'
   };
