@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { checkSurface, checkCheckpoints } from './check-surface.mjs';
 import { mountVisit } from '../dist/assets/js/views/visit.js';
 import { modelFiles } from '../dist/assets/js/core/modelInventory.js';
-import { SITE, HISTORY, MATERIAL, TECHNIQUES, CHENGDU, VISIT, CARRIERS, RECIPES, STEPS, LACQUER_COLORS, PHOTOS } from '../dist/assets/js/data/content.js';
+import { SITE, HISTORY, MATERIAL, TECHNIQUES, CHENGDU, VISIT, CARRIERS, RECIPES, STEPS, LACQUER_COLORS, PHOTOS, RESTORE } from '../dist/assets/js/data/content.js';
 import { bodyRoughness, sampleBody } from '../dist/assets/js/core/bodyTextures.js';
 
 // Parse browser ES modules without evaluating browser globals or requiring a build.
@@ -109,7 +109,7 @@ for (const name of ['renderer','carriers','bodyTextures','surface','guide','xipi
 for (const src of ['main.js','data/motifs.js','views/studio.js','ui/printSheet.js','ui/crossSection.js','ui/curing.js','ui/dock.js']) {
   assert.ok(modules.has('assets/js/' + src), 'Missing module ' + src);
 }
-for (const [items, expected] of [[SITE.nav,7],[CARRIERS,8],[RECIPES,6],[STEPS,12],
+for (const [items, expected] of [[SITE.nav,8],[CARRIERS,8],[RECIPES,6],[STEPS,12],
   [HISTORY,10],[MATERIAL.bodies,8],[TECHNIQUES,8],[PHOTOS,30]]) {
   assert.equal(items.length, expected);
   assert.equal(new Set(items.map(item => item.id)).size, expected);
@@ -148,6 +148,15 @@ for (const photo of PHOTOS) {
   resource('index.html', 'assets/photos/thumb/' + photo.id + '.jpg');
 }
 const photoIds = new Set(PHOTOS.map(photo => photo.id));
+const restorePhotos = new Set([RESTORE.heroPhoto, RESTORE.workshop.photo,
+  ...RESTORE.sites.flatMap(site => site.photos.map(item => item.photo)),
+  ...RESTORE.honors.filter(item => !item.film).map(item => item.photo),
+  ...RESTORE.workshop.works.map(item => item.photo), ...RESTORE.workshop.campus.map(item => item.photo)]);
+for (const id of restorePhotos) {
+  resource('index.html', 'assets/restore/' + id + '.jpg');
+  resource('index.html', 'assets/restore/thumb/' + id + '.jpg');
+}
+for (const ref of [RESTORE.film.src, RESTORE.film.poster, RESTORE.film.scrub.src]) resource('index.html', ref);
 for (const technique of TECHNIQUES) {
   for (const id of technique.photos) assert.ok(photoIds.has(id), 'Unknown gallery photo ' + id);
 }
@@ -186,4 +195,4 @@ checkSurface();
 const surfaceModule = modules.get('assets/js/core/surface.js');
 await surfaceModule.evaluate();
 checkCheckpoints(surfaceModule.namespace.LacquerSurface, modules.get(path.posix.normalize(imports.three)).namespace);
-console.log(`Passed: ${modules.size} browser modules parsed, 7 routes linked, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 photo pairs, local fonts, 8 carriers, 6 recipes, 12 steps, 11 board hotspots, surface and checkpoint regression checks.`);
+console.log(`Passed: ${modules.size} browser modules parsed, ${routeImports.length} routes linked, ${references} case-sensitive local references, 10 history entries, 8 body materials, 30 studio photo pairs, ${restorePhotos.size} restoration photo pairs, film, poster, preview sprite, local fonts, 8 carriers, 6 recipes, 12 steps, 11 board hotspots, surface and checkpoint regression checks.`);

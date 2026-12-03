@@ -27,14 +27,14 @@ export function photoButton(photo) {
   return button;
 }
 
-export function createLightbox(signal) {
+export function createLightbox(signal, { label = '工作室实物照片', renderItem } = {}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'photo-lightbox';
-  dialog.setAttribute('aria-label', '工作室实物照片');
+  dialog.setAttribute('aria-label', label);
   dialog.innerHTML = `<div class="lightbox-bar"><span class="lightbox-count"></span>
       <form method="dialog"><button aria-label="关闭灯箱" autofocus>×</button></form>
     </div>
-    <div class="lightbox-frame"><img alt=""></div>
+    <div class="lightbox-frame"><img alt="" loading="lazy"></div>
     <div class="lightbox-footer">
       <div class="lightbox-caption" aria-live="polite"><h2></h2><p></p></div>
       <div class="lightbox-nav"><button type="button" aria-label="上一张">←</button>
@@ -42,15 +42,18 @@ export function createLightbox(signal) {
     </div>`;
   let collection = [], position = 0;
   const image = dialog.querySelector('img');
+  const caption = dialog.querySelector('.lightbox-caption');
+  const frame = dialog.querySelector('.lightbox-frame');
   const controls = dialog.querySelector('.lightbox-nav');
   const [previous, next] = controls.children;
   function show(index) {
     position = (index + collection.length) % collection.length;
     const item = collection[position];
-    image.src = photoURL(item.id);
+    image.src = item.src || photoURL(item.id);
     image.alt = item.title;
-    dialog.querySelector('h2').textContent = item.title;
-    dialog.querySelector('p').textContent = item.note;
+    caption.querySelector('h2').textContent = item.title;
+    caption.querySelector('p').textContent = item.note;
+    renderItem?.(item, { dialog, caption, frame });
     dialog.querySelector('.lightbox-count').textContent = `${position + 1} / ${collection.length}`;
     controls.hidden = collection.length < 2;
   }

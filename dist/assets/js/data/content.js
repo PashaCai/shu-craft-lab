@@ -427,6 +427,8 @@ export const RESTORE = {
       { id: 'legible', name: '可以识别', text: '新补的部分近看能分辨，给后来的人留下判断的依据。' },
       { id: 'record', name: '留下记录', text: '每一步做了什么、用了什么材料，都要记进修复档案。' }
     ],
+    demo: '示范一下',
+    restart: '重来',
     logTitle: '修复档案',
     logEmpty: '还没有记录。从「除尘」开始。',
     done: '这块匾修好了。打开紫外灯，看看哪些地方是新补的。'
