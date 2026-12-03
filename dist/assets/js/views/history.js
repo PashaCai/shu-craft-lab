@@ -27,33 +27,51 @@ function stonePlinth() {
   return plinth;
 }
 
+const PLINTH_TOP = 1.65;
+
 function placeArtifact(model) {
-  const group = new THREE.Group();
-  group.add(model.root);
+  // group: rises in on fade; tilt: the object's display pose; pin: an upright mount.
+  const group = new THREE.Group(), tilt = new THREE.Group();
+  group.add(tilt);
+  tilt.add(model.root);
   const box = new THREE.Box3().setFromObject(model.root, true);
   const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
   const scale = Math.min(9.2 / Math.max(size.x, size.z), 8.6 / size.y);
   model.root.scale.multiplyScalar(scale);
   model.root.position.add(new THREE.Vector3(-center.x, -box.min.y, -center.z).multiplyScalar(scale));
-  group.position.y = 1.65;
   group.rotation.y = -.25;
+  let baseY = PLINTH_TOP, pin = null;
   // Art direction: a long, thin find (the bow) lying flat reads as a crack on
-  // the plinth. Mount it like a museum display: raised and tilted to the viewer.
-  if (size.x > 4 * size.y) {
-    group.position.y = 1.65 + 2.4;
-    group.rotation.z = .34;
-    group.rotation.x = .12;
+  // the plinth. Mount it like a museum display: tilted to the viewer and held
+  // on a slim brass pin. Only objects long in one direction qualify; a flat
+  // round dish stays seated on the plinth.
+  if (size.x > 4 * Math.max(size.y, size.z)) {
+    tilt.rotation.set(.12, 0, .34);
+    group.updateMatrixWorld(true);
+    const lowest = new THREE.Box3().setFromObject(tilt, true).min.y;
+    baseY = PLINTH_TOP - lowest + 1.1;
+    const mid = new THREE.Vector3(0, size.y * scale / 2, 0).applyEuler(tilt.rotation);
+    const height = baseY + mid.y - PLINTH_TOP;
+    pin = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, height, 16),
+      new THREE.MeshStandardMaterial({ color: 0xB8893A, metalness: .8, roughness: .35 }));
+    pin.position.set(mid.x, PLINTH_TOP - baseY + height / 2, mid.z);
+    pin.castShadow = true;
+    group.add(pin);
   }
   const materials = new Set();
-  model.root.traverse(node => {
+  group.traverse(node => {
     if (node.isMesh) for (const material of [].concat(node.material)) materials.add(material);
   });
-  return { group, materials, opacity: 0, dispose() { model.dispose(); group.removeFromParent(); } };
+  return { group, materials, baseY, opacity: 0, dispose() {
+    model.dispose();
+    if (pin) { pin.geometry.dispose(); pin.material.dispose(); }
+    group.removeFromParent();
+  } };
 }
 
 function present(artifact, opacity) {
   artifact.opacity = opacity;
-  artifact.group.position.y = 1.65 - (1 - opacity) * .85;
+  artifact.group.position.y = artifact.baseY - (1 - opacity) * .85;
   for (const material of artifact.materials) {
     const blending = opacity < 1;
     if (blending !== material.transparent) {
